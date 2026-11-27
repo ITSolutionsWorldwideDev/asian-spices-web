@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { getProducts } from "@/lib/dbactions/products";
 import { getRecipes } from "@/lib/dbactions/recipes";
-import Footer from "@/components/layout/Footer";
 import { Search } from "lucide-react";
 import SearchResultsClient from "@/components/features/search/SearchResultsClient";
 
@@ -153,8 +152,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           </Suspense>
         </div>
       </main>
-
-      <Footer />
     </>
   );
 }

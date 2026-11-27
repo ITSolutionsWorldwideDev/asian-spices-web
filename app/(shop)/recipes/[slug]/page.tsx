@@ -16,7 +16,6 @@ import { getRecipeNutrition } from "@/lib/dbactions/recipeNutrition";
 import { getRecipeJsonLd } from "@/lib/seo/schema";
 import JsonLd from "@/components/seo/JsonLd";
 import { webAuthOptions } from "@/core/auth";
-import Footer from "@/components/layout/Footer";
 import RecipeDetailHeader from "@/components/features/recipes/RecipeDetailHeader";
 import RecipeAboutSection from "@/components/features/recipes/RecipeAboutSection";
 import RecipeIngredientsInstructionsSection from "@/components/features/recipes/RecipeIngredientsInstructionsSection";
@@ -189,8 +188,6 @@ export default async function RecipeDetailPage({ params }: RecipePageProps) {
         </aside>
       </section>
       */}
-
-      <Footer />
     </div>
   );
 }

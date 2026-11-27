@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CloudUpload, Play, ArrowRight, Upload } from "lucide-react";
 import RecipeThumbnail from "@/components/features/recipes/RecipeThumbnail";
 import { extractYoutubeData } from "@/core/utils";
+import { useHomeRecipesQuery } from "@/tanstack-queries/recipes";
+import type { RecipeListItem } from "@/types/recipes";
 
 type Reel = {
   slug: string;
@@ -28,60 +30,74 @@ function formatViews(count?: number | null) {
   return `${n} views`;
 }
 
+function mapRecipeToReel(r: RecipeListItem): Reel {
+  return {
+    slug: r.slug,
+    title: r.title,
+    image: r.thumbnail_url || null,
+    viewsLabel: formatViews(r.total_views),
+    handle: r.category_slug ? `@${r.category_slug}` : "@asian-spices",
+    videoId: r.youtube_url
+      ? extractYoutubeData(r.youtube_url)?.videoId || null
+      : null,
+    duration: "",
+  };
+}
+
+// Stable fallback so `data ?? EMPTY` does not create a new [] every render
+// (that would retrigger useMemo/useEffect and loop setState).
+const EMPTY_RECIPES: RecipeListItem[] = [];
+
 export default function RecipeUploadDiscover() {
+  const { data, isError } = useHomeRecipesQuery();
+  const recipeItems = data ?? EMPTY_RECIPES;
   const [reels, setReels] = useState<Reel[]>([]);
   const [playingSlug, setPlayingSlug] = useState<string | null>(null);
 
+  // Same mapping as before — only the /api/recipes fetch moved to TanStack
+  const baseReels = useMemo(
+    () => (isError ? [] : recipeItems.slice(0, 3).map(mapRecipeToReel)),
+    [recipeItems, isError],
+  );
+
   useEffect(() => {
+    if (isError) {
+      console.error("Failed to load recipes");
+      setReels([]);
+      return;
+    }
+
     let cancelled = false;
+    setReels(baseReels);
 
-    fetch("/api/recipes?limit=3")
-      .then((res) => res.json())
-      .then(async (json) => {
-        if (cancelled) return;
-        const items = json.items || [];
-        const mapped: Reel[] = items.slice(0, 3).map((r: any) => ({
-          slug: r.slug,
-          title: r.title,
-          image: r.thumbnail_url || null,
-          viewsLabel: formatViews(r.total_views),
-          handle: r.category_slug ? `@${r.category_slug}` : "@asian-spices",
-          videoId: r.youtube_url
-            ? extractYoutubeData(r.youtube_url)?.videoId || null
-            : null,
-          duration: "",
-        }));
+    // Optional YouTube duration / view enrichment (same as before)
+    (async () => {
+      const withStats = await Promise.all(
+        baseReels.map(async (reel) => {
+          if (!reel.videoId) return reel;
+          try {
+            const res = await fetch(
+              `/api/youtube/stats?id=${encodeURIComponent(reel.videoId)}`,
+            );
+            const stats = await res.json();
+            return {
+              ...reel,
+              duration: stats.duration || "",
+              viewsLabel: formatViews(stats.views) || reel.viewsLabel,
+            };
+          } catch {
+            return reel;
+          }
+        }),
+      );
 
-        setReels(mapped);
-
-        const withStats = await Promise.all(
-          mapped.map(async (reel) => {
-            if (!reel.videoId) return reel;
-            try {
-              const res = await fetch(
-                `/api/youtube/stats?id=${encodeURIComponent(reel.videoId)}`,
-              );
-              const stats = await res.json();
-              return {
-                ...reel,
-                duration: stats.duration || "",
-                viewsLabel:
-                  formatViews(stats.views) || reel.viewsLabel,
-              };
-            } catch {
-              return reel;
-            }
-          }),
-        );
-
-        if (!cancelled) setReels(withStats);
-      })
-      .catch((err) => console.error("Failed to load recipes:", err));
+      if (!cancelled) setReels(withStats);
+    })();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [baseReels, isError]);
 
   return (
     <section className="w-full min-w-0 max-w-full pb-0 pt-8 sm:pt-10 md:pt-12">

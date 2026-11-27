@@ -9,7 +9,6 @@ import ScrollToRecipesResults from "@/components/features/recipes/ScrollToRecipe
 import HeadingDescription from "@/components/ui/HeadingDescription";
 import ProductPageHeader from "@/components/features/products/ProductPageHeader";
 import Reviews from "@/components/features/reviews/Reviews";
-import Footer from "@/components/layout/Footer";
 import DeferredMount from "@/components/ui/DeferredMount";
 
 import {
@@ -238,8 +237,6 @@ export default async function RecipesPage({ searchParams }: RecipesPageProps) {
       >
         <Reviews />
       </DeferredMount>
-
-      <Footer />
     </>
   );
 }

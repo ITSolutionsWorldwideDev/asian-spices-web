@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Home, Search, ShoppingBag, ChefHat, HelpCircle } from "lucide-react";
-import Footer from "@/components/layout/Footer";
 
 const quickLinks = [
   {
@@ -97,8 +96,6 @@ export default function NotFound() {
           </div>
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }

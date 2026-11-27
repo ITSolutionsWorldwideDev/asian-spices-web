@@ -1,6 +1,5 @@
 import ContactDetails from "@/components/features/contact/ContactDetails";
 import Faqs from "@/components/features/contact/Faqs";
-import Footer from "@/components/layout/Footer";
 import Image from "next/image";
 import faqsData from "@/data/faqsData.json";
 import { getFaqPageJsonLd, type FaqItem } from "@/lib/seo/schema";
@@ -53,8 +52,6 @@ const FaqsPage = () => {
           <Faqs />
         </div>
       </div>
-
-      <Footer />
     </div>
   );
 };

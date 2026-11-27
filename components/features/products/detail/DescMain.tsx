@@ -1,7 +1,6 @@
 // apps/web/components/layout/productdescpage/DescMain.tsx
 
 import ProductDesc from "@/components/features/products/ProductDesc";
-import Footer from "@/components/layout/Footer";
 import RelatedProductsSlider from "./RelatedProductsSlider";
 
 interface Props {
@@ -25,8 +24,6 @@ export default function ProductDescrption({
         <h2 className="text-black font-bold text-lg sm:text-xl mb-4 sm:mb-5">You May Also Like</h2>
         <RelatedProductsSlider products={relatedProducts} />
       </div>
-
-      <Footer />
     </div>
   );
 }

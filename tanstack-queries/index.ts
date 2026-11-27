@@ -5,3 +5,5 @@ export * from "./countries";
 export * from "./tax_rules";
 export * from "./location";
 export * from "./products";
+export * from "./recipes";
+export * from "./wishlist";

@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import Providers from "@/components/providers/Providers";
 import GlobalLoader from "@/components/ui/GlobalLoader";
 import Nav from "@/components/layout/Nav";
+import ConditionalFooter from "@/components/layout/ConditionalFooter";
 import GoogleTagManager, {
   GoogleTagManagerBody,
   GoogleTagManagerHead,
@@ -94,6 +95,8 @@ export default async function RootLayout({
           <GlobalLoader />
           <Nav />
           {children}
+          {/* Shared footer — hidden on auth/cart/checkout and other no-footer routes */}
+          <ConditionalFooter />
           <CountryChangeModal />
           <CartToast />
         </Providers>

@@ -7,7 +7,7 @@ import { useState, useEffect } from "react";
 import { ArrowDown, ArrowUp, Heart, Tag } from "lucide-react";
 import CartPlusIcon from "@/components/ui/CartPlusIcon";
 import { useCartStore } from "@/store/useCartStore";
-import { useWishlistStore } from "@/store/useWishlistStore";
+import { useWishlistActions } from "@/tanstack-queries/wishlist";
 import Link from "next/link";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
 import { useSession } from "next-auth/react";
@@ -58,7 +58,7 @@ export default function ProductCard({
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
 
-  const { toggleWishlist, isInWishlist } = useWishlistStore();
+  const { toggleWishlist, isInWishlist } = useWishlistActions();
   const { addToCart } = useCartStore();
 
   const [mounted, setMounted] = useState(false);
@@ -206,18 +206,15 @@ export default function ProductCard({
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    toggleWishlist(
-                      {
-                        id: product.id,
-                        name: product.name,
-                        image: product.image,
-                        base_price: product.base_price,
-                        slug: product.slug,
-                        category_slug: product.category_slug,
-                        subcategory_slug: product.subcategory_slug,
-                      },
-                      isLoggedIn,
-                    );
+                    toggleWishlist({
+                      id: product.id,
+                      name: product.name,
+                      image: product.image,
+                      base_price: product.base_price,
+                      slug: product.slug,
+                      category_slug: product.category_slug,
+                      subcategory_slug: product.subcategory_slug,
+                    });
                   }}
                   translate="no"
                   className="notranslate absolute top-2.5 right-2.5 sm:top-4 sm:right-4 bg-white rounded-full p-2 min-h-[38px] min-w-[38px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center shadow transition hover:scale-110 active:scale-95 z-20 cursor-pointer"

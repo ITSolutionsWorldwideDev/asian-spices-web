@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { useWishlistStore } from "@/store/useWishlistStore";
+import { useWishlistActions } from "@/tanstack-queries/wishlist";
 import { useCartStore } from "@/store/useCartStore";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
 import { getProductPath } from "@/lib/catalog/product-path";
@@ -24,23 +25,15 @@ import EmptyWishList from "./EmptyWishList";
 import { useSession } from "next-auth/react";
 
 export default function WishList() {
-  // const { data: session } = useSession();
-  const { data: session, status } = useSession();
-
-  const isLoggedIn = status === "authenticated";
-
-  // const isLoggedIn = !!session?.user;
-
+  const { status } = useSession();
   const { symbol, rate = 1 } = useCurrencyStore();
   const { addToCart } = useCartStore();
   const [isHydrated, setIsHydrated] = useState(false);
 
-  const {
-    items: wishlist,
-    removeFromWishlist,
-    clearWishlist,
-    setWishlist,
-  } = useWishlistStore();
+  const { items: wishlist } = useWishlistStore();
+  // Server sync + local updates go through TanStack actions
+  const { isLoggedIn, removeFromWishlist, clearWishlist } =
+    useWishlistActions();
 
   useEffect(() => {
     if (useWishlistStore.persist?.hasHydrated()) {
@@ -52,25 +45,6 @@ export default function WishList() {
       return () => unsub();
     }
   }, []);
-
-  useEffect(() => {
-    if (status === "loading") return;
-
-    if (isLoggedIn) {
-      const fetchDatabaseWishlist = async () => {
-        try {
-          const res = await fetch("/api/wishlist");
-          if (res.ok) {
-            const data = await res.json();
-            setWishlist(data);
-          }
-        } catch (err) {
-          console.error("Failed to sync remote wishlist state", err);
-        }
-      };
-      fetchDatabaseWishlist();
-    }
-  }, [isLoggedIn, status, setWishlist]);
 
   if (!isHydrated || status === "loading") {
     return (
@@ -125,7 +99,7 @@ export default function WishList() {
 
           <div className="flex items-center gap-3 flex-wrap">
             <button
-              onClick={() => clearWishlist(isLoggedIn)}
+              onClick={() => clearWishlist()}
               className="border border-red-200 text-red-500 hover:bg-red-50 transition px-5 py-3 rounded-xl font-medium flex items-center gap-2 cursor-pointer"
             >
               <Trash2 size={18} />
@@ -288,7 +262,7 @@ export default function WishList() {
 
                       {/* REMOVE */}
                       <button
-                        onClick={() => removeFromWishlist(item.id, isLoggedIn)}
+                        onClick={() => removeFromWishlist(item.id)}
                         className="border border-red-200 text-red-500 hover:bg-red-50 transition rounded-xl py-3 px-5 font-medium flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <Trash2 size={18} />

@@ -2,7 +2,6 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import Footer from "@/components/layout/Footer";
 import CategoryHeroDescription from "@/components/features/category/CategoryHeroDescription";
 import { allProductsContent, allProductsFaqs } from "@/data/allProductsContent";
 import { getFaqPageJsonLd } from "@/lib/seo/schema";
@@ -157,8 +156,6 @@ export default async function AllProductsPage({ searchParams }: PageProps) {
           </div>
         </section>
       </div>
-
-      <Footer />
 
       {/* 4. FAQPage Schema */}
       {faqJsonLd && (

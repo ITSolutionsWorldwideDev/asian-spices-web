@@ -15,7 +15,6 @@ import RecipeUploadDiscover from "./RecipeUploadDiscover";
 import WhyChooseUs from "./WhyChooseUs";
 import HomeFaqs from "./HomeFaqs";
 import Reviews from "@/components/features/reviews/Reviews";
-import Footer from "@/components/layout/Footer";
 import RegisterOnAppModal from "@/components/ui/RegisterOnAppModal";
 import DeferredMount from "@/components/ui/DeferredMount";
 // import HeadingDescription from "@/components/ui/HeadingDescription";
@@ -99,8 +98,6 @@ export default function Homei() {
           </DeferredMount>
         </div>
       </div>
-
-      <Footer />
 
       {/* Modal after first paint — idle so empty sentinel still mounts */}
       <DeferredMount strategy="idle" idleTimeoutMs={3000} fallback={null}>

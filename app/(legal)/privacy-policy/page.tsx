@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Clock, Star } from "lucide-react";
-import Footer from "@/components/layout/Footer";
 import TermsContent from "@/components/features/legal/TermsContent";
 import privacyData from "@/data/legal/privacyData.json";
 
@@ -72,8 +71,6 @@ export default function PrivacyPage() {
 
       {/* Content from privacyData.json (converted from DOCX) */}
       <TermsContent sections={sections as any} support={support} />
-
-      <Footer />
     </div>
   );
 }

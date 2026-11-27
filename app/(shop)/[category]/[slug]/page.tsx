@@ -4,7 +4,6 @@
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Footer from "@/components/layout/Footer";
 import FilterSidebar from "@/components/features/products/FilterSidebar";
 import InfiniteProducts from "@/components/features/products/InfiniteProducts";
 import SortDropdown from "@/components/features/products/filters/SortDropdown";
@@ -307,8 +306,6 @@ export default async function CategorySlugPage({
             </section>
           )}
         </div>
-
-        <Footer />
       </div>
     );
   }

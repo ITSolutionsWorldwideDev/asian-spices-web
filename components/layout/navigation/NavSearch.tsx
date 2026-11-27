@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Search, UtensilsCrossed, ShoppingBag, Mic, X, ArrowRight, Loader2 } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 import { getProductPath } from "@/lib/catalog/product-path";
+import { fetchRecipes } from "@/tanstack-queries/recipes";
 
 type Suggestion = {
   label: string;
@@ -29,9 +30,10 @@ async function fetchSuggestions(query: string): Promise<Suggestion[]> {
   const results: Suggestion[] = [];
 
   try {
-    const [productsRes, recipesRes] = await Promise.all([
+    // Products still use plain fetch; recipes go through the shared TanStack api helper
+    const [productsRes, recipeItems] = await Promise.all([
       fetch(`/api/products?search=${encodeURIComponent(query)}&limit=5&category=all`),
-      fetch(`/api/recipes?search=${encodeURIComponent(query)}&limit=4`),
+      fetchRecipes({ search: query, limit: 4 }).catch(() => []),
     ]);
 
     if (productsRes.ok) {
@@ -59,19 +61,17 @@ async function fetchSuggestions(query: string): Promise<Suggestion[]> {
       });
     }
 
-    if (recipesRes.ok) {
-      const data = await recipesRes.json();
-      const items: { title?: string; slug?: string }[] = data?.items ?? [];
-      items.slice(0, 3).forEach((r) => {
-        if (r.title) {
-          results.push({
-            label: r.title,
-            href: r.slug ? `/recipes/${r.slug}` : `/recipes?search=${encodeURIComponent(r.title)}`,
-            type: "recipe",
-          });
-        }
-      });
-    }
+    recipeItems.slice(0, 3).forEach((r) => {
+      if (r.title) {
+        results.push({
+          label: r.title,
+          href: r.slug
+            ? `/recipes/${r.slug}`
+            : `/recipes?search=${encodeURIComponent(r.title)}`,
+          type: "recipe",
+        });
+      }
+    });
   } catch {
     // silently fail — form submit still works
   }

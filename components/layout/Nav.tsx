@@ -160,27 +160,30 @@ const Nav: React.FC = () => {
     </div>
   );
 
+  // Spacer under the floating mobile bottom nav so content is not covered
+  const mobileBottomSpacer = (
+    <div
+      className="h-[4.75rem] shrink-0 nav:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      aria-hidden
+    />
+  );
+
+  // Portals keep the bar above page stacking contexts after JS loads.
+  // Without JS, render inline so the nav is still in the HTML.
+  const chrome = (
+    <>
+      {bar}
+      {mobileBottomSpacer}
+      <MobileBottomNav />
+    </>
+  );
+
   return (
     <>
       {/* Reserves header height so content does not jump under the fixed bar */}
       <div className="h-[7rem] shrink-0 sm:h-[7.5rem] md:h-[8rem] nav:h-28" aria-hidden />
-      {mounted ? (
-        <>
-          {createPortal(bar, document.body)}
-          {createPortal(
-            <>
-              {/* Pushes page content above the floating mobile bottom nav */}
-              <div
-                className="h-[4.75rem] shrink-0 nav:hidden"
-                style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-                aria-hidden
-              />
-              <MobileBottomNav />
-            </>,
-            document.body,
-          )}
-        </>
-      ) : null}
+      {mounted ? createPortal(chrome, document.body) : chrome}
     </>
   );
 };

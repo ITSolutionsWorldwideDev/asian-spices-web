@@ -21,7 +21,7 @@ import ProductImageGallery from "./detail/ProductImageGallery";
 import { Product } from "@/types/product";
 import { useCartStore } from "@/store/useCartStore";
 import { useSession } from "next-auth/react";
-import { useWishlistStore } from "@/store/useWishlistStore";
+import { useWishlistActions } from "@/tanstack-queries/wishlist";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
 import { useGlobalStore } from "@/store/useGlobalStore";
 import Link from "next/link";
@@ -40,7 +40,7 @@ export default function ProductDesc({
   const isLoggedIn = !!session?.user;
   const { symbol, rate } = useCurrencyStore();
   const { taxRules, taxRulesLoaded } = useGlobalStore();
-  const { toggleWishlist, isInWishlist } = useWishlistStore();
+  const { toggleWishlist, isInWishlist } = useWishlistActions();
   const { addToCart } = useCartStore();
 
   const taxRate = taxRulesLoaded
@@ -466,18 +466,15 @@ export default function ProductDesc({
                 <button
                   type="button"
                   onClick={() =>
-                    toggleWishlist(
-                      {
-                        id: product.id,
-                        name: product.name,
-                        image: images[0],
-                        base_price: isPriceAvailable ? currentPrice : 0,
-                        slug: product.slug,
-                        category_slug: product.category_slug,
-                        subcategory_slug: product.subcategory_slug,
-                      },
-                      isLoggedIn,
-                    )
+                    toggleWishlist({
+                      id: product.id,
+                      name: product.name,
+                      image: images[0],
+                      base_price: isPriceAvailable ? currentPrice : 0,
+                      slug: product.slug,
+                      category_slug: product.category_slug,
+                      subcategory_slug: product.subcategory_slug,
+                    })
                   }
                   className={`inline-flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer shadow-sm ${
                     isInWishlist(product.id)

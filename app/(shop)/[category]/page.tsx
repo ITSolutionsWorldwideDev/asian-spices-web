@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import Footer from "@/components/layout/Footer";
 import FilterSidebar from "@/components/features/products/FilterSidebar";
 import InfiniteProducts from "@/components/features/products/InfiniteProducts";
 import SortDropdown from "@/components/features/products/filters/SortDropdown";
@@ -260,8 +259,6 @@ export default async function CategoryPage({
           </section>
         )}
       </div>
-
-      <Footer />
     </div>
   );
 }

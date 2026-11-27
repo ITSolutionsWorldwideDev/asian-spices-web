@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Clock, Star } from "lucide-react";
-import Footer from "@/components/layout/Footer";
 import TermsContent from "@/components/features/legal/TermsContent";
 import termsData from "@/data/legal/termsData.json";
 
@@ -74,8 +73,6 @@ export default function TermsPage() {
 
       {/* CONTENT + TABLE OF CONTENTS */}
       <TermsContent sections={sections as any} support={support} />
-
-      <Footer />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import React from "react";
 import Link from "next/link";
 import CategoryHeroDescription from "@/components/features/category/CategoryHeroDescription";
-import Footer from "@/components/layout/Footer";
 import ComingSoonCategory from "@/components/features/category/ComingSoonCategory";
 import GrandmasRemedyGrid from "@/components/features/healthy-living/GrandmasRemedyGrid";
 import {
@@ -261,9 +260,6 @@ export default async function HealthyLivingProductpage({
           </div>
         </section>
       )}
-
-      {/* Footer Component */}
-      <Footer />
     </div>
   );
 }
