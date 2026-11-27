@@ -1,7 +1,6 @@
 // app/products/page.tsx
 
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import Footer from "@/components/layout/Footer";
 import CategoryHeroDescription from "@/components/features/category/CategoryHeroDescription";
@@ -20,8 +19,6 @@ export const metadata: Metadata = {
 import FilterSidebar from "@/components/features/products/FilterSidebar";
 import InfiniteProducts from "@/components/features/products/InfiniteProducts";
 import SortDropdown from "@/components/features/products/filters/SortDropdown";
-
-import { getBrands, getCategories, getProducts } from "@/lib/dbactions/products";
 
 interface PageProps {
   searchParams: Promise<{
@@ -47,27 +44,19 @@ type Filters = {
   page: number;
 };
 
-async function ProductSection({
+function ProductSection({
   filters,
 }: {
   filters: Filters & { sort: string };
 }) {
-  const [categories, brands, products] = await Promise.all([
-    getCategories(filters),
-    getBrands("all", filters),
-    getProducts(filters),
-  ]);
-
+  // Products + sidebar categories/brands all come from TanStack
+  // (/api/products and /api/category/all)
   return (
     <div className="relative z-0 grid lg:grid-cols-[260px_1fr] gap-6 container mx-auto p-5">
-      <FilterSidebar
-        subcategories={[]}
-        categories={categories}
-        brands={brands}
-      />
+      <FilterSidebar subcategories={[]} brands={[]} />
       <div className="relative min-w-0 bg-white">
         <SortDropdown />
-        <InfiniteProducts initialProducts={products} filters={filters} />
+        <InfiniteProducts filters={filters} />
       </div>
     </div>
   );
@@ -134,15 +123,7 @@ export default async function AllProductsPage({ searchParams }: PageProps) {
       </section>
 
       {/* 2. Products Section */}
-      <Suspense
-        fallback={
-          <div className="text-center py-20 text-gray-500">
-            Loading products...
-          </div>
-        }
-      >
-        <ProductSection filters={filters} />
-      </Suspense>
+      <ProductSection filters={filters} />
 
       {/* 3. Frequently Asked Questions (Below Products) */}
       <div className="container mx-auto px-5">

@@ -6,3 +6,7 @@ export * from "@/types/product";
 export * from "@/types/data";
 export * from "@/types/cart";
 export * from "@/types/wishlist";
+export * from "@/types/reviews";
+export * from "@/types/categories";
+export * from "@/types/currency";
+export * from "@/types/location";

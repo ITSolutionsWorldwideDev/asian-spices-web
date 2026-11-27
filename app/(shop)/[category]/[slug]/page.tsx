@@ -1,7 +1,7 @@
 // /[category]/[slug] — subcategory listing OR product detail fallback
 // e.g. /beverages/coffee  OR  /beverages/some-product-slug
 
-import { Suspense, cache } from "react";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Footer from "@/components/layout/Footer";
@@ -25,12 +25,9 @@ import {
   getStoreSubcategoryBySlug,
 } from "@/lib/dbactions/categories";
 import {
-  getBrands,
   getProductBySlug,
   getProductReviewsSummary,
-  getProducts,
   getRelatedProducts,
-  getSubcategories,
 } from "@/lib/dbactions/products";
 import { resolveCountry } from "@/lib/commerce/country";
 import { getProductMetadata } from "@/lib/seo/product-metadata";
@@ -57,19 +54,15 @@ const cachedGetProduct = cache(async (slug: string, country: string) =>
   getProductBySlug(slug, country),
 );
 
-async function ProductSection({ filters, slug }: { filters: Filters; slug: string }) {
-  const [subcategories, brands, products] = await Promise.all([
-    getSubcategories(slug, filters),
-    getBrands(slug, filters),
-    getProducts(filters),
-  ]);
-
+function ProductSection({ filters }: { filters: Filters }) {
+  // First page + Load More both come from TanStack (/api/products)
+  // Brands + subcategories also come from TanStack (/api/category/[slug])
   return (
     <div className="relative z-0 grid lg:grid-cols-[260px_1fr] gap-6 container mx-auto p-5">
-      <FilterSidebar subcategories={subcategories} brands={brands} slugLinks />
+      <FilterSidebar subcategories={[]} brands={[]} slugLinks />
       <div className="relative min-w-0 bg-white">
         <SortDropdown />
-        <InfiniteProducts initialProducts={products} filters={filters} />
+        <InfiniteProducts filters={filters} />
       </div>
     </div>
   );
@@ -278,13 +271,7 @@ export default async function CategorySlugPage({
         </section>
 
         {/* Products Section */}
-        <Suspense
-          fallback={
-            <div className="text-center py-20 text-gray-500">Loading products...</div>
-          }
-        >
-          <ProductSection filters={filters} slug={category.slug} />
-        </Suspense>
+        <ProductSection filters={filters} />
 
         <div className="container mx-auto px-5">
           {/* 4. Frequently Asked Questions (Products ke baad) */}

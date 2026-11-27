@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,14 +29,9 @@ export default function Cart() {
 
   const { symbol, rate = 1 } = useCurrencyStore();
 
-  // 🌟 Grab taxRules collection array rather than individual scalar values
-  const {
-    countries,
-    selectedCountry,
-    taxRules,
-    taxRulesLoaded,
-    fetchInitialData,
-  } = useGlobalStore();
+  // Countries + tax rules load via GlobalDataProvider (TanStack)
+  const { countries, selectedCountry, taxRules, taxRulesLoaded } =
+    useGlobalStore();
 
   const [shippingMethod, setShippingMethod] =
     useState<ShippingMethod>("standard");
@@ -44,10 +39,6 @@ export default function Cart() {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
   const router = useRouter();
-
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
 
   const currentShippingPrice = SHIPPING_OPTIONS[shippingMethod]?.price ?? 0;
 

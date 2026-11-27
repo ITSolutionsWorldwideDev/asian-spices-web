@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
       console.log('isLocalhost ==== ',isLocalhost);
 
     if (!geoCountry && isLocalhost) {
-      geoCountry = "DE"; // Set this to any shippable test country you want to test locally
+      geoCountry = "PK"; // Set this to any shippable test country you want to test locally
       return NextResponse.json({
         country: geoCountry.toUpperCase(),
         source: "localhost-mock",

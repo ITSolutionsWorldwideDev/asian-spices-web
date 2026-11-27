@@ -57,7 +57,8 @@ export default function Checkout() {
   const { cart, clearCart } = useCartStore();
   const { rate, selectedCurrency } = useCurrencyStore();
 
-  const { taxRules, taxRulesLoaded, selectedCountry, setSelectedCountry, fetchInitialData } =
+  // Countries + tax rules load via GlobalDataProvider (TanStack)
+  const { taxRules, taxRulesLoaded, selectedCountry, setSelectedCountry } =
     useGlobalStore();
 
   const [addresses, setAddresses] = useState<any[]>([]);
@@ -101,10 +102,6 @@ export default function Checkout() {
       setFormData((prev) => ({ ...prev, country: selectedCountry }));
     }
   }, [selectedCountry]);
-
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
 
   useEffect(() => {
     const cancelAbandonedCheckoutOrder = async () => {

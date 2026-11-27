@@ -19,6 +19,7 @@ import {
 import { createPortal } from "react-dom";
 import { useSession, signOut } from "next-auth/react";
 import { useCartStore } from "@/store/useCartStore";
+import { useProductCategoriesQuery } from "@/tanstack-queries/product_categories";
 
 /** Healthy Living nav — shared between desktop mega menu and mobile drawer */
 const HEALTHY_LIVING_SECTIONS = [
@@ -102,9 +103,24 @@ const ResponsiveNavigation = ({ mobileOnly = false }: ResponsiveNavigationProps)
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const [mobileMenu, setMobileMenu] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
-  const [shopCategoryChildren, setShopCategoryChildren] = useState<NavChildren[]>([]);
-  const [shopCategoriesLoading, setShopCategoriesLoading] = useState(true);
+  const { data: shopCategories = [], isPending: shopCategoriesLoading } =
+    useProductCategoriesQuery();
   const [activeShopCategory, setActiveShopCategory] = useState(0);
+
+  const shopCategoryChildren = useMemo<NavChildren[]>(
+    () =>
+      shopCategories.map((cat) => ({
+        heading: cat.name,
+        category: [
+          { name: "View all", href: cat.slug },
+          ...(cat.subcategories || []).map((sub) => ({
+            name: sub.name,
+            href: `${cat.slug}/${sub.slug}`,
+          })),
+        ],
+      })),
+    [shopCategories],
+  );
   const [mounted, setMounted] = useState(false);
 
   const { data: session } = useSession();
@@ -128,43 +144,6 @@ const ResponsiveNavigation = ({ mobileOnly = false }: ResponsiveNavigationProps)
 
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    fetch("/api/categories")
-      .then((res) => res.json())
-      .then((json) => {
-        if (cancelled || !Array.isArray(json?.categories)) return;
-        setShopCategoryChildren(
-          json.categories.map(
-            (cat: {
-              name: string;
-              slug: string;
-              subcategories: { id: string; name: string; slug: string }[];
-            }) => ({
-              heading: cat.name,
-              category: [
-                { name: "View all", href: cat.slug },
-                ...cat.subcategories.map((sub) => ({
-                  name: sub.name,
-                  href: `${cat.slug}/${sub.slug}`,
-                })),
-              ],
-            }),
-          ),
-        );
-        setActiveShopCategory(0);
-      })
-      .catch((error) => console.error("Failed to load categories:", error))
-      .finally(() => {
-        if (!cancelled) setShopCategoriesLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
  const navLinks: NavLink[] = useMemo(

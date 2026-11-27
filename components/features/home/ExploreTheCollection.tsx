@@ -1,49 +1,38 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "react-feather";
 import ProductCard from "@/components/ui/ProductCard";
 import { mapProductCardData } from "@/lib/catalog/map-product-card";
 import { useGlobalStore } from "@/store/useGlobalStore";
-
-type ShopCategory = {
-  id: string;
-  name: string;
-  slug: string;
-};
+import { useCategoryFilterStore } from "@/store/useCategoryFilterStore";
+import { useProductCategoriesQuery } from "@/tanstack-queries/product_categories";
+import { useExploreProductsQuery } from "@/tanstack-queries/products";
 
 export default function ExploreTheCollection() {
   const { selectedCountry } = useGlobalStore();
   const sliderRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
-  const [categories, setCategories] = useState<ShopCategory[]>([]);
-  const [activeSlug, setActiveSlug] = useState("all");
-  const [products, setProducts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: categories = [] } = useProductCategoriesQuery();
+  const selectedSlug = useCategoryFilterStore((s) => s.selectedSlug);
+  const setSelectedSlug = useCategoryFilterStore((s) => s.setSelectedSlug);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/categories")
-      .then((res) => res.json())
-      .then((json) => {
-        if (cancelled) return;
-        setCategories(
-          (json.categories || []).map((c: ShopCategory) => ({
-            id: c.id,
-            name: c.name,
-            slug: c.slug,
-          })),
-        );
-      })
-      .catch((err) => console.error("Failed to load categories:", err));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Same /api/products call as before — only moved to TanStack
+  const {
+    data: rawProducts = [],
+    isLoading: loading,
+    isError,
+  } = useExploreProductsQuery(selectedSlug || "all", selectedCountry || "NL");
+
+  // Keep mapped cards stable across re-renders when query data hasn't changed
+  const products = useMemo(
+    () => mapProductCardData(isError ? [] : rawProducts).slice(0, 10),
+    [rawProducts, isError],
+  );
 
   const checkTabsScroll = () => {
     if (!tabsRef.current) return;
@@ -65,35 +54,10 @@ export default function ExploreTheCollection() {
   }, [categories]);
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-
-    const params = new URLSearchParams({
-      category: activeSlug || "all",
-      limit: "10",
-      page: "1",
-      country: selectedCountry || "NL",
-      sort: "newest",
-    });
-
-    fetch(`/api/products?${params}`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (cancelled) return;
-        setProducts(mapProductCardData(json.data || []).slice(0, 10));
-      })
-      .catch((err) => {
-        console.error("Failed to load collection products:", err);
-        if (!cancelled) setProducts([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeSlug, selectedCountry]);
+    if (isError) {
+      console.error("Failed to load collection products");
+    }
+  }, [isError]);
 
   const scroll = (dir: "left" | "right") => {
     if (!sliderRef.current) return;
@@ -108,7 +72,7 @@ export default function ExploreTheCollection() {
     slug: string,
     e?: React.MouseEvent<HTMLButtonElement>,
   ) => {
-    setActiveSlug(slug);
+    setSelectedSlug(slug);
     if (e?.currentTarget) {
       e.currentTarget.scrollIntoView({
         behavior: "smooth",
@@ -119,12 +83,11 @@ export default function ExploreTheCollection() {
   };
 
   const activeCategoryName =
-    activeSlug === "all"
+    selectedSlug === "all"
       ? "All"
-      : categories.find((c) => c.slug === activeSlug)?.name || "";
+      : categories.find((c) => c.slug === selectedSlug)?.name || "";
 
-  const seeAllHref = activeSlug === "all" ? "/products" : `/${activeSlug}`;
-
+  const seeAllHref = selectedSlug === "all" ? "/products" : `/${selectedSlug}`;
   return (
     <section className="w-full py-8 sm:py-10 md:py-12">
       <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6 sm:items-end">
@@ -173,7 +136,7 @@ export default function ExploreTheCollection() {
             type="button"
             onClick={(e) => handleCategorySelect("all", e)}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm font-medium whitespace-nowrap transition active:scale-95 ${
-              activeSlug === "all"
+              selectedSlug === "all"
                 ? "border-orange-500 bg-orange-500 text-white shadow-sm"
                 : "border-orange-300 bg-white text-stone-800 hover:border-orange-400"
             }`}
@@ -186,7 +149,7 @@ export default function ExploreTheCollection() {
               type="button"
               onClick={(e) => handleCategorySelect(cat.slug, e)}
               className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm font-medium whitespace-nowrap transition active:scale-95 ${
-                activeSlug === cat.slug
+                selectedSlug === cat.slug
                   ? "border-orange-500 bg-orange-500 text-white shadow-sm"
                   : "border-orange-300 bg-white text-stone-800 hover:border-orange-400"
               }`}
@@ -275,7 +238,7 @@ export default function ExploreTheCollection() {
               href={seeAllHref}
               className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-5 py-2 text-xs font-semibold text-orange-600 shadow-sm transition active:scale-95"
             >
-              <span>Explore all {activeSlug === "all" ? "products" : activeCategoryName}</span>
+              <span>Explore all {selectedSlug === "all" ? "products" : activeCategoryName}</span>
               <span aria-hidden>→</span>
             </Link>
           </div>

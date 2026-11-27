@@ -195,7 +195,16 @@ export const getCategoryWithSubcategories = async (slug: string) => {
     const category = categoryResult.rows[0];
 
     const subCategoryResult = await pool.query(
-      `SELECT id, name, slug
+      `SELECT
+         id,
+         name,
+         slug,
+         (
+           SELECT COUNT(*)::int
+           FROM store_products p
+           WHERE p.subcategory_id = store_subcategories.id
+             AND p.status = 1
+         ) AS product_count
        FROM store_subcategories
        WHERE category_id = $1
        ORDER BY name ASC`,

@@ -6,12 +6,14 @@ import { usePathname } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
 import CartSyncProvider from "./CartSyncProvider";
 import GlobalDataProvider from "./GlobalDataProvider";
+import CurrencyProvider from "./CurrencyProvider";
 import CookieConsentBanner from "@/components/ui/CookieConsentBanner";
 import { DeferredBibiChatWidget } from "@/components/features/chatbot/DeferredBibiChatWidget";
 import { DeferredGuruChatWidget } from "@/components/features/chatbot/DeferredGuruChatWidget";
 import { DeferredGenieChatWidget } from "@/components/features/chatbot/DeferredGenieChatWidget";
 import { DeferredFurkiChatWidget } from "@/components/features/chatbot/DeferredFurkiChatWidget";
 import SessionWatcher from "@/components/features/auth/SessionWatcher";
+import { QueryProvider } from "@/lib/react-query";
 
 function isRecipePath(pathname: string | null) {
   if (!pathname) return false;
@@ -38,17 +40,21 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionProvider refetchOnWindowFocus={false} refetchInterval={60}>
-      <SessionWatcher />
-      <GlobalDataProvider>
-        <CartSyncProvider>
-          {children}
-          {isHealthPage ? <DeferredGuruChatWidget /> : null}
-          {isRecipePage ? <DeferredBibiChatWidget /> : null}
-          {isPartnerRegistrationPage ? <DeferredGenieChatWidget /> : null}
-          {isFurkiPage ? <DeferredFurkiChatWidget /> : null}
-          <CookieConsentBanner />
-        </CartSyncProvider>
-      </GlobalDataProvider>
+      <QueryProvider>
+        <SessionWatcher />
+        <CurrencyProvider>
+          <GlobalDataProvider>
+            <CartSyncProvider>
+              {children}
+              {isHealthPage ? <DeferredGuruChatWidget /> : null}
+              {isRecipePage ? <DeferredBibiChatWidget /> : null}
+              {isPartnerRegistrationPage ? <DeferredGenieChatWidget /> : null}
+              {isFurkiPage ? <DeferredFurkiChatWidget /> : null}
+              <CookieConsentBanner />
+            </CartSyncProvider>
+          </GlobalDataProvider>
+        </CurrencyProvider>
+      </QueryProvider>
     </SessionProvider>
   );
 }

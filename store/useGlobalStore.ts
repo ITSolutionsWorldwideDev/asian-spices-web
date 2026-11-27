@@ -1,20 +1,7 @@
 // apps/web/store/useGlobalStore.ts
 
 import { create } from "zustand";
-
-interface Country {
-  id: number;
-  name: string;
-  iso2: string;
-  emoji?: string;
-}
-
-interface TaxRule {
-  id: string;
-  tax_rate: string;
-  tax_name: string;
-  category_id: string | null;
-}
+import type { Country, TaxRule } from "@/types/location";
 
 interface GlobalState {
   countries: Country[];
@@ -22,16 +9,50 @@ interface GlobalState {
   taxRules: TaxRule[];
   /** True after /api/tax-rules has been fetched (prevents premature 21% flash). */
   taxRulesLoaded: boolean;
+  /** True after first country list + selection resolve (TanStack bootstrap). */
+  hasInitialized: boolean;
 
   pendingCountryChange: string | null;
   setPendingCountryChange: (code: string | null) => void;
-  confirmCountryChange: () => Promise<void>;
+  confirmCountryChange: () => void;
 
-  fetchInitialData: () => Promise<void>;
-  setSelectedCountry: (code: string) => Promise<void>;
+  /** Apply list from TanStack (after first init). */
+  applyCountries: (countries: Country[]) => void;
+  /** First-load: set list + selected country + cookie. */
+  applyInitialCountry: (countries: Country[], code: string) => void;
+  /** Apply tax rules from TanStack. */
+  applyTaxRules: (rules: TaxRule[]) => void;
+  /** Mark tax fetch finished even when it failed (same as old store). */
+  markTaxRulesFailed: () => void;
+
+  setSelectedCountry: (code: string) => void;
 }
 
 const DEFAULT_COUNTRY = "NL";
+
+/** Read cookie value on the client (empty on the server). */
+const readCookie = (name: string): string => {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : "";
+};
+
+/**
+ * Start with the last known country so checkout/header don't flash NL.
+ * Order: localStorage → cookie → NL default.
+ */
+const getInitialCountry = (): string => {
+  if (typeof window === "undefined") return DEFAULT_COUNTRY;
+
+  const fromStorage = localStorage.getItem("selected_country") || "";
+  const fromCookie = readCookie("selected_country");
+  const picked = (fromStorage || fromCookie || DEFAULT_COUNTRY).toUpperCase();
+
+  return picked.length === 2 ? picked : DEFAULT_COUNTRY;
+};
 
 /** Mirror the choice into a cookie so server-rendered pages can price without a ?country= param. */
 const persistCountryCookie = (code: string) => {
@@ -41,72 +62,38 @@ const persistCountryCookie = (code: string) => {
 
 export const useGlobalStore = create<GlobalState>((set, get) => ({
   countries: [],
-  selectedCountry: DEFAULT_COUNTRY,
+  selectedCountry: getInitialCountry(),
   taxRules: [],
   taxRulesLoaded: false,
+  hasInitialized: false,
   pendingCountryChange: null,
 
   setPendingCountryChange: (code) => set({ pendingCountryChange: code }),
 
-  fetchInitialData: async () => {
-    try {
-      const countryRes = await fetch("/api/countries?shippable=true", {
-        cache: "no-store",
-      });
-      let countriesList: Country[] = [];
-      if (countryRes.ok) countriesList = await countryRes.json();
-
-      let targetCountry = "";
-      if (typeof window !== "undefined") {
-        targetCountry = localStorage.getItem("selected_country") || "";
-      }
-
-      if (!targetCountry) {
-        try {
-          const locationRes = await fetch("/api/init-location");
-          if (locationRes.ok) {
-            const locData = await locationRes.json();
-            if (locData.country) {
-              targetCountry = locData.country;
-            }
-          }
-        } catch (locErr) {
-          console.warn(
-            "Failed resolving location state completely, using absolute default.",
-            locErr,
-          );
-        }
-      }
-
-      if (!targetCountry) targetCountry = DEFAULT_COUNTRY;
-
-      const countryExists = countriesList.some(
-        (c) => c.iso2.toUpperCase() === targetCountry.toUpperCase(),
-      );
-
-      const finalSelection = countryExists
-        ? targetCountry.toUpperCase()
-        : DEFAULT_COUNTRY;
-
-      persistCountryCookie(finalSelection);
-      set({ countries: countriesList ?? [], selectedCountry: finalSelection });
-
-      const taxRes = await fetch(
-        `/api/tax-rules?country_code=${finalSelection}`,
-      );
-      if (taxRes.ok) {
-        const taxData = await taxRes.json();
-        set({ taxRules: taxData.rules || [], taxRulesLoaded: true });
-      } else {
-        set({ taxRulesLoaded: true });
-      }
-    } catch (error) {
-      console.error("Countries initialization pipeline broken:", error);
-      set({ taxRulesLoaded: true });
-    }
+  applyCountries: (countries) => {
+    set({ countries });
   },
 
-  setSelectedCountry: async (code) => {
+  applyInitialCountry: (countries, code) => {
+    const cleanCode = code.toUpperCase() || DEFAULT_COUNTRY;
+    persistCountryCookie(cleanCode);
+    set({
+      countries,
+      selectedCountry: cleanCode,
+      hasInitialized: true,
+    });
+  },
+
+  applyTaxRules: (rules) => {
+    set({ taxRules: rules || [], taxRulesLoaded: true });
+  },
+
+  markTaxRulesFailed: () => {
+    set({ taxRulesLoaded: true });
+  },
+
+  // Opens the confirm modal (same as before — does not change country yet)
+  setSelectedCountry: (code) => {
     const cleanCode = code.toUpperCase();
     const currentCountry = get().selectedCountry;
 
@@ -115,7 +102,8 @@ export const useGlobalStore = create<GlobalState>((set, get) => ({
     set({ pendingCountryChange: cleanCode });
   },
 
-  confirmCountryChange: async () => {
+  // User confirmed in the modal — selection only; tax comes from TanStack
+  confirmCountryChange: () => {
     const cleanCode = get().pendingCountryChange;
     if (!cleanCode) return;
 
@@ -129,18 +117,5 @@ export const useGlobalStore = create<GlobalState>((set, get) => ({
       pendingCountryChange: null,
       taxRulesLoaded: false,
     });
-
-    try {
-      const taxRes = await fetch(`/api/tax-rules?country_code=${cleanCode}`);
-      if (taxRes.ok) {
-        const taxData = await taxRes.json();
-        set({ taxRules: taxData.rules || [], taxRulesLoaded: true });
-      } else {
-        set({ taxRulesLoaded: true });
-      }
-    } catch (err) {
-      console.error("Failed adjusting dynamic tax rates:", err);
-      set({ taxRulesLoaded: true });
-    }
   },
 }));

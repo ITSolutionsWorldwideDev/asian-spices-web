@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "react-feather";
@@ -13,6 +13,7 @@ import { stripHtml } from "@/lib/seo/product-metadata";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 import { useGlobalStore } from "@/store/useGlobalStore";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
+import { useFlashSaleProductsQuery } from "@/tanstack-queries/products";
 import { anchorFromClick } from "@/lib/cart-toast-anchor";
 import { Tag } from "lucide-react";
 import CartPlusIcon from "@/components/ui/CartPlusIcon";
@@ -25,11 +26,15 @@ type FlashSaleProductCardProps = {
 
 export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
-  const [products, setProducts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [qtyByProduct, setQtyByProduct] = useState<Record<string, number>>({});
   const sliderRef = useRef<HTMLDivElement>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const {
+    data: rawProducts = [],
+    isLoading: loading,
+    isError,
+  } = useFlashSaleProductsQuery();
 
   const handleMouseEnterCard = (id: any) => {
     if (
@@ -69,78 +74,70 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
     }));
   };
 
-  useEffect(() => {
-    async function loadSaleItems() {
-      try {
-        const res = await fetch(
-          "/api/products?sale_only=true&sort=random",
-        );
-        const json = await res.json();
+  // Same mapping as before — only the fetch moved to TanStack Query
+  const products = useMemo(() => {
+    return rawProducts.map((p: any) => {
+      const basePrice = Number(p.base_price) || 0;
+      const hasSalePrice =
+        p.sale_price !== undefined &&
+        p.sale_price !== null &&
+        p.sale_price !== "" &&
+        !Number.isNaN(Number(p.sale_price));
+      const salePriceFromDb = hasSalePrice ? Number(p.sale_price) : 0;
+      const discountValue = Number(p.discount_value);
+      const dtype = (p.discount_type || "").toLowerCase();
 
-        // Transform the DB structure to fit your design templates
-        const mapped = (json.data || []).map((p: any) => {
-          const basePrice = Number(p.base_price) || 0;
-          const hasSalePrice =
-            p.sale_price !== undefined &&
-            p.sale_price !== null &&
-            p.sale_price !== "" &&
-            !Number.isNaN(Number(p.sale_price));
-          const salePriceFromDb = hasSalePrice ? Number(p.sale_price) : 0;
-          const discountValue = Number(p.discount_value);
-          const dtype = (p.discount_type || "").toLowerCase();
-
-          let offBadge = "HOT DEAL";
-          if (dtype === "percentage" || dtype === "bulk") {
-            if (!Number.isNaN(discountValue) && discountValue > 0) {
-              offBadge =
-                discountValue >= 50 ? "HOT DEAL" : `${discountValue}% OFF`;
-            }
-          } else if (
-            dtype === "fixed" &&
-            !Number.isNaN(discountValue) &&
-            discountValue > 0
-          ) {
-            offBadge = `€${discountValue} OFF`;
-          }
-
-          return {
-            id: p.id,
-            title: p.name,
-            weight: p.weight ? String(p.weight).trim() : null,
-            image: p.image || "fallback-placeholder.jpg",
-            oldPrice: basePrice,
-            sale_price: salePriceFromDb,
-            discount_type: p.discount_type,
-            discount_value: p.discount_value,
-            off: offBadge,
-            description: stripHtml(p.description || ""),
-            qualities: Array.isArray(p.highlights) && p.highlights.length
-              ? p.highlights.map(String).filter(Boolean)
-              : p.health_benefits
-                ? [p.health_benefits]
-                : [],
-            rating: Number(p.avg_rating) || 0,
-            reviews: Number(p.reviews) || 0,
-            seller_name: p.seller_name || null,
-            slug: p.slug,
-            category_slug: p.category_slug,
-            subcategory_slug: p.subcategory_slug,
-            category_id: p.category_id,
-            promo_code: p.promo_code,
-          };
-        });
-
-        setProducts(mapped);
-        onLoad?.(mapped.length);
-      } catch (err) {
-        console.error("Failed downloading slider collection layout:", err);
-        onLoad?.(0);
-      } finally {
-        setLoading(false);
+      let offBadge = "HOT DEAL";
+      if (dtype === "percentage" || dtype === "bulk") {
+        if (!Number.isNaN(discountValue) && discountValue > 0) {
+          offBadge =
+            discountValue >= 50 ? "HOT DEAL" : `${discountValue}% OFF`;
+        }
+      } else if (
+        dtype === "fixed" &&
+        !Number.isNaN(discountValue) &&
+        discountValue > 0
+      ) {
+        offBadge = `€${discountValue} OFF`;
       }
+
+      return {
+        id: p.id,
+        title: p.name,
+        weight: p.weight ? String(p.weight).trim() : null,
+        image: p.image || "fallback-placeholder.jpg",
+        oldPrice: basePrice,
+        sale_price: salePriceFromDb,
+        discount_type: p.discount_type,
+        discount_value: p.discount_value,
+        off: offBadge,
+        description: stripHtml(p.description || ""),
+        qualities: Array.isArray(p.highlights) && p.highlights.length
+          ? p.highlights.map(String).filter(Boolean)
+          : p.health_benefits
+            ? [p.health_benefits]
+            : [],
+        rating: Number(p.avg_rating) || 0,
+        reviews: Number(p.reviews) || 0,
+        seller_name: p.seller_name || null,
+        slug: p.slug,
+        category_slug: p.category_slug,
+        subcategory_slug: p.subcategory_slug,
+        category_id: p.category_id,
+        promo_code: p.promo_code,
+      };
+    });
+  }, [rawProducts]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (isError) {
+      console.error("Failed downloading slider collection layout");
+      onLoad?.(0);
+      return;
     }
-    loadSaleItems();
-  }, []);
+    onLoad?.(products.length);
+  }, [loading, isError, products.length, onLoad]);
 
   const scroll = (direction: "left" | "right") => {
     if (sliderRef.current) {

@@ -2,19 +2,14 @@
 
 "use client";
 
-import { useEffect } from "react";
-import { useGlobalStore } from "@/store/useGlobalStore";
+import { useLocationBootstrap } from "@/tanstack-queries/location";
 
+/** Loads countries + tax rules through TanStack and syncs into useGlobalStore */
 export default function GlobalDataProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const fetchInitialData = useGlobalStore((s) => s.fetchInitialData);
-
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-
+  useLocationBootstrap();
   return <>{children}</>;
 }

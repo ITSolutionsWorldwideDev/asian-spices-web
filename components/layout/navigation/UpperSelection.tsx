@@ -2,6 +2,7 @@
 
 import { useGlobalStore } from "@/store/useGlobalStore";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
+import { useSetSelectedCurrency } from "@/tanstack-queries/currency";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CountryFlag from "@/components/ui/CountryFlag";
@@ -13,8 +14,9 @@ type MenuPos = { top: number; left: number; width: number };
 export default function UpperSelection() {
   const router = useRouter();
   const { countries, selectedCountry, setSelectedCountry } = useGlobalStore();
-  const { currencies, selectedCurrency, setSelectedCurrency, fetchCurrencies } =
-    useCurrencyStore();
+  // Currencies + rate are loaded by CurrencyProvider (TanStack); store holds selection
+  const { currencies, selectedCurrency } = useCurrencyStore();
+  const setSelectedCurrency = useSetSelectedCurrency();
 
   const [countryOpen, setCountryOpen] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -32,8 +34,7 @@ export default function UpperSelection() {
 
   useEffect(() => {
     setMounted(true);
-    fetchCurrencies();
-  }, [fetchCurrencies]);
+  }, []);
 
   useLayoutEffect(() => {
     if (!countryOpen || !countryBtnRef.current) {
@@ -93,10 +94,10 @@ export default function UpperSelection() {
               key={c.id}
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={async () => {
+              onClick={() => {
                 setCountryOpen(false);
-                await setSelectedCountry(c.iso2);
-                router.refresh();
+                // Opens confirm modal; page refresh runs after the user confirms
+                setSelectedCountry(c.iso2);
               }}
               className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-xs hover:bg-gray-50 ${
                 selectedCountry === c.iso2

@@ -389,21 +389,23 @@ export default function ProductDesc({
             </div>
           )}
 
-          {/* Availability */}
-          <div
-            className={`rounded-lg px-3.5 py-2.5 text-xs sm:text-sm font-semibold ${
-              stockCount > 0
-                ? "bg-green-50 text-green-700"
-                : "bg-red-50 text-red-700"
-            }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              <Check size={16} />
-              {stockCount > 0
-                ? "In Stock - Ships Within 24 hours"
-                : "Out of stock"}
-            </span>
-          </div>
+          {/* Stock only when a country price exists — otherwise Pricing Unavailable is enough */}
+          {isPriceAvailable && (
+            <div
+              className={`rounded-lg px-3.5 py-2.5 text-xs sm:text-sm font-semibold ${
+                stockCount > 0
+                  ? "bg-green-50 text-green-700"
+                  : "bg-red-50 text-red-700"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Check size={16} />
+                {stockCount > 0
+                  ? "In Stock - Ships Within 24 hours"
+                  : "Out of stock"}
+              </span>
+            </div>
+          )}
 
           {/* Qty picker + cart icon (+ wishlist) */}
           {isPriceAvailable && (
