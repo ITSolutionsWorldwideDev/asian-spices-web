@@ -7,13 +7,14 @@ import {
   type FetchRecipesParams,
 } from "./api";
 import { recipeKeys } from "./keys";
-import type { RecipeFavoriteState } from "@/types/recipes";
+import type { RecipeFavoriteState, RecipeListItem } from "@/types/recipes";
 
 /** Home discover reels — same /api/recipes?limit=3 as before */
-export function useHomeRecipesQuery() {
+export function useHomeRecipesQuery(initialData?: RecipeListItem[]) {
   return useQuery({
     queryKey: recipeKeys.home(),
     queryFn: () => fetchRecipes({ limit: 3 }),
+    initialData: initialData?.length ? initialData : undefined,
   });
 }
 

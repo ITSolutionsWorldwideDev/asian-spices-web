@@ -1,16 +1,18 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { ShopCategory } from "@/types/categories";
 import {
   fetchCategorySidebar,
   fetchProductCategories,
 } from "./api";
 import { categoryKeys } from "./keys";
 
-export function useProductCategoriesQuery() {
+export function useProductCategoriesQuery(initialData?: ShopCategory[]) {
   return useQuery({
     queryKey: categoryKeys.list(),
     queryFn: fetchProductCategories,
+    initialData,
   });
 }
 

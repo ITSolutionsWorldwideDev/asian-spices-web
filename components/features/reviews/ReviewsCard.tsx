@@ -44,15 +44,23 @@ const DEFAULT_REVIEWS: ReviewItem[] = [
 
 interface ReviewsCardProps {
   productId?: string;
+  initialReviews?: ReviewItem[];
 }
 
-const ReviewsCard: React.FC<ReviewsCardProps> = ({ productId = "all" }) => {
-  const { data, isPending, isError } = useHomeReviewsQuery(productId);
+const ReviewsCard: React.FC<ReviewsCardProps> = ({
+  productId = "all",
+  initialReviews,
+}) => {
+  const { data, isPending, isError } = useHomeReviewsQuery(
+    productId,
+    initialReviews,
+  );
 
   const reviews =
     isError || !data || data.length === 0 ? DEFAULT_REVIEWS : data;
 
-  if (isPending) {
+  // Skip loader when Home already SSR-fetched (even if the list is empty)
+  if (isPending && initialReviews === undefined) {
     return (
       <div className="flex justify-center items-center h-48 text-gray-500 font-medium">
         Loading fresh community reviews...

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getYoutubeVideoStats } from "@/lib/dbactions/recipeStats";
+import { getYoutubeVideoStats } from "@/lib/dbactions/recipes";
 
 export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");

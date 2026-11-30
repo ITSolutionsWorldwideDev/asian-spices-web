@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "react-feather";
 import ProductCard from "@/components/ui/ProductCard";
@@ -9,13 +9,38 @@ import { useGlobalStore } from "@/store/useGlobalStore";
 import { useCategoryFilterStore } from "@/store/useCategoryFilterStore";
 import { useProductCategoriesQuery } from "@/tanstack-queries/product_categories";
 import { useExploreProductsQuery } from "@/tanstack-queries/products";
+import type { ShopCategory } from "@/types/categories";
+import type { TaxRule } from "@/types/location";
 
-export default function ExploreTheCollection() {
+const subscribeToClient = () => () => {};
+
+type ExploreTheCollectionProps = {
+  initialCategories?: ShopCategory[];
+  initialProducts?: any[];
+  initialTaxRules?: TaxRule[];
+};
+
+export default function ExploreTheCollection({
+  initialCategories = [],
+  initialProducts = [],
+  initialTaxRules,
+}: ExploreTheCollectionProps) {
   const { selectedCountry } = useGlobalStore();
   const sliderRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
-  const { data: categories = [] } = useProductCategoriesQuery();
+  // Same SSR/client snapshot until after hydration (store may read localStorage on client)
+  const mounted = useSyncExternalStore(
+    subscribeToClient,
+    () => true,
+    () => false,
+  );
+  const countryForQuery = mounted ? selectedCountry || "NL" : "NL";
+
+  // Seed from server so tab buttons match SSR (avoids empty vs full list mismatch)
+  const { data: categories = [] } = useProductCategoriesQuery(
+    initialCategories.length > 0 ? initialCategories : undefined,
+  );
   const selectedSlug = useCategoryFilterStore((s) => s.selectedSlug);
   const setSelectedSlug = useCategoryFilterStore((s) => s.setSelectedSlug);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -26,7 +51,11 @@ export default function ExploreTheCollection() {
     data: rawProducts = [],
     isLoading: loading,
     isError,
-  } = useExploreProductsQuery(selectedSlug || "all", selectedCountry || "NL");
+  } = useExploreProductsQuery(
+    selectedSlug || "all",
+    countryForQuery,
+    initialProducts,
+  );
 
   // Keep mapped cards stable across re-renders when query data hasn't changed
   const products = useMemo(
@@ -205,7 +234,11 @@ export default function ExploreTheCollection() {
                 key={product.id}
                 className="w-[280px] sm:w-[300px] shrink-0 snap-start flex flex-col [&>div]:h-full [&>div>div]:h-full [&>div>div]:mt-0 [&>div>div]:grid-cols-1 [&>div>div]:sm:grid-cols-1 [&>div>div]:md:grid-cols-1 [&>div>div]:lg:grid-cols-1 [&>div>div]:gap-0"
               >
-                <ProductCard products={[product]} disableSlicing />
+                <ProductCard
+                  products={[product]}
+                  disableSlicing
+                  initialTaxRules={initialTaxRules}
+                />
               </div>
             ))}
 

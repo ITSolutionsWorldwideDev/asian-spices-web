@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { RecipeNutrient } from "@/lib/dbactions/recipeNutrition";
+import type { RecipeNutrient } from "@/lib/dbactions/recipes";
 
 type RecipeNutritionSectionProps = {
   nutrients: RecipeNutrient[];

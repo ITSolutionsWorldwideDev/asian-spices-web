@@ -12,15 +12,21 @@ const LIST_PAGE_SIZE = 20;
 // Server category pages load products with default country NL
 const SSR_DEFAULT_COUNTRY = "NL";
 
-export function useFlashSaleProductsQuery() {
+export function useFlashSaleProductsQuery(initialData?: any[]) {
   return useQuery({
     queryKey: productKeys.flashSale(),
     queryFn: fetchFlashSaleProducts,
+    // SSR seed so the section can render without waiting on client JS
+    initialData: initialData?.length ? initialData : undefined,
   });
 }
 
 /** Home Explore section — same logic as the old fetch in ExploreTheCollection */
-export function useExploreProductsQuery(category: string, country: string) {
+export function useExploreProductsQuery(
+  category: string,
+  country: string,
+  initialData?: any[],
+) {
   const cleanCategory = category || "all";
   const cleanCountry = (country || "NL").toUpperCase();
 
@@ -32,6 +38,13 @@ export function useExploreProductsQuery(category: string, country: string) {
         country: cleanCountry,
       }),
     enabled: Boolean(cleanCountry),
+    // SSR seed for default "all" / NL so the section HTML works with JS off
+    initialData:
+      cleanCategory === "all" &&
+      cleanCountry === SSR_DEFAULT_COUNTRY &&
+      initialData?.length
+        ? initialData
+        : undefined,
   });
 }
 

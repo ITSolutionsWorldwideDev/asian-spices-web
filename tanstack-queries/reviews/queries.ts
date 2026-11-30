@@ -8,11 +8,17 @@ import {
 } from "./api";
 import { reviewsKeys } from "./keys";
 import { getReviewsNextPageParam } from "./utils";
+import type { ReviewItem } from "@/types/reviews";
 
-export function useHomeReviewsQuery(productId: string = "all") {
+export function useHomeReviewsQuery(
+  productId: string = "all",
+  initialData?: ReviewItem[],
+) {
   return useQuery({
     queryKey: reviewsKeys.home(productId),
     queryFn: () => fetchHomeReviews(productId),
+    // Seed from SSR so cards paint with JS off
+    initialData: initialData?.length ? initialData : undefined,
   });
 }
 

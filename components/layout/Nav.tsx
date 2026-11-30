@@ -13,10 +13,15 @@ import GoogleTranslateButton from "./navigation/GoogleTranslateButton";
 import NavSearch from "./navigation/NavSearch";
 import MobileBottomNav from "./navigation/MobileBottomNav";
 import { useCartStore } from "@/store/useCartStore";
+import type { ShopCategory } from "@/types/categories";
 
 const subscribeToClient = () => () => {};
 
-const Nav: React.FC = () => {
+type NavProps = {
+  initialShopCategories?: ShopCategory[];
+};
+
+const Nav: React.FC<NavProps> = ({ initialShopCategories = [] }) => {
   const { cart } = useCartStore();
   const itemInCart = cart.length;
   const [scrolled, setScrolled] = useState(false);
@@ -35,7 +40,7 @@ const Nav: React.FC = () => {
 
   const desktopPill = (
     <div className="relative z-10 flex max-w-[min(100vw-1.5rem,90rem)] items-center gap-0 overflow-visible rounded-full bg-[#fdf8f1] px-2 py-1.5 shadow-md">
-      <ResponsiveNavigation />
+      <ResponsiveNavigation initialShopCategories={initialShopCategories} />
 
       <span className="mx-2 h-5 w-px shrink-0 bg-gray-300" aria-hidden />
       <NavSearch />
@@ -70,7 +75,10 @@ const Nav: React.FC = () => {
     <div className="pointer-events-auto w-full bg-white shadow-sm border-b border-gray-100 nav:hidden">
       <div className="flex min-h-[3.25rem] items-center justify-between gap-1.5 px-2.5 pt-2 pb-1.5 sm:gap-2 sm:px-5 sm:pt-2.5">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-          <ResponsiveNavigation mobileOnly />
+          <ResponsiveNavigation
+            mobileOnly
+            initialShopCategories={initialShopCategories}
+          />
           <Link href="/" className="flex shrink-0 items-center">
             <Image
               src="/assets/logo/Group 87.png"

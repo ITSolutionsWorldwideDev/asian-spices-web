@@ -5,7 +5,7 @@ import {
   getRecipeFavoriteCount,
   isRecipeFavorited,
   toggleRecipeFavorite,
-} from "@/lib/dbactions/recipeStats";
+} from "@/lib/dbactions/recipes";
 
 export async function GET(req: NextRequest) {
   try {

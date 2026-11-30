@@ -1,6 +1,6 @@
-// apps/web/lib/dbactions/recipes.ts
-
 import { pool, runQuery } from "@/core/db";
+import { getOrSet } from "@/lib/redis/cache";
+import { homeRecipesCacheKey, REDIS_TTL } from "@/lib/redis/keys";
 
 type GetRecipesParams = {
   page?: string;
@@ -481,7 +481,8 @@ export async function getRecipeById(id: string) {
   return rows[0] || null;
 }
 
-export async function getHomeRecipes(limit = 8) {
+/** DB fetch for home recipes carousel (no Redis). */
+async function fetchHomeRecipeRows(limit: number) {
   const { rows } = await runQuery(
     `
     SELECT
@@ -489,14 +490,52 @@ export async function getHomeRecipes(limit = 8) {
       r.title,
       r.slug,
       r.short_description,
-      r.thumbnail_url
+      r.thumbnail_url,
+      r.youtube_url,
+      r.total_views,
+      r.is_featured,
+      r.created_at,
+      rc.id AS category_id,
+      rc.name AS category_name,
+      rc.slug AS category_slug
     FROM recipes r
+    LEFT JOIN recipe_categories rc
+      ON rc.id = r.category_id
     WHERE r.status = 'published'
-    ORDER BY r.is_featured DESC, r.created_at DESC
+    ORDER BY r.created_at DESC
     LIMIT $1
     `,
     [limit],
   );
 
   return rows;
+}
+
+/**
+ * Home “Discover Real Home Cooking” reels — Redis + DB for limit=3
+ * (same key as /api/recipes?limit=3). Shared by Home SSR and API.
+ */
+export async function getHomeRecipes(limit = 3) {
+  // Only the home carousel (limit 3) uses the shared Redis key
+  if (limit !== 3) {
+    return fetchHomeRecipeRows(limit);
+  }
+
+  const data = await getOrSet(
+    homeRecipesCacheKey(),
+    REDIS_TTL.HOME_RECIPES,
+    () => fetchHomeRecipeRows(3),
+  );
+
+  // New cache shape is a rows array; old API cached { items: [...] }
+  if (Array.isArray(data)) return data;
+  if (
+    data &&
+    typeof data === "object" &&
+    Array.isArray((data as { items?: any[] }).items)
+  ) {
+    return (data as { items: any[] }).items;
+  }
+
+  return [];
 }

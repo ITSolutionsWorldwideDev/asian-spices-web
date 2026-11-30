@@ -19,12 +19,20 @@ import { Tag } from "lucide-react";
 import CartPlusIcon from "@/components/ui/CartPlusIcon";
 
 import Flash_Sale_Hover_product_Card from "./FlashSaleHoverProductCard";
+import type { TaxRule } from "@/types/location";
 
 type FlashSaleProductCardProps = {
   onLoad?: (count: number) => void;
+  initialProducts?: any[];
+  /** Server-fetched rules — used until the global store finishes loading */
+  initialTaxRules?: TaxRule[];
 };
 
-export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardProps) {
+export default function FlashSaleProductCard({
+  onLoad,
+  initialProducts = [],
+  initialTaxRules,
+}: FlashSaleProductCardProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [qtyByProduct, setQtyByProduct] = useState<Record<string, number>>({});
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -34,7 +42,7 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
     data: rawProducts = [],
     isLoading: loading,
     isError,
-  } = useFlashSaleProductsQuery();
+  } = useFlashSaleProductsQuery(initialProducts);
 
   const handleMouseEnterCard = (id: any) => {
     if (
@@ -62,8 +70,11 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
   const { addToCart } = useCartStore();
-  const { taxRules, taxRulesLoaded } = useGlobalStore();
+  const { taxRules: storeTaxRules, taxRulesLoaded } = useGlobalStore();
   const { symbol, rate } = useCurrencyStore();
+  // Prefer store once loaded; otherwise use SSR seed (no pricing-logic change)
+  const taxRules = taxRulesLoaded ? storeTaxRules : (initialTaxRules ?? []);
+  const taxRulesReady = taxRulesLoaded || initialTaxRules !== undefined;
 
   const getPickQty = (productId: string) => qtyByProduct[productId] ?? 1;
 
@@ -194,7 +205,7 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
           const productHref = getProductPath(item);
 
           // Wait for tax rules so prices don't flash from net → VAT-inclusive
-          const taxRate = taxRulesLoaded
+          const taxRate = taxRulesReady
             ? resolveTaxRate(taxRules, item.category_id)
             : null;
           const netBase = Number(item.oldPrice || 0);
@@ -225,10 +236,13 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
               realPrice = Number(
                 Math.max(0, baseWithTax - discountValue).toFixed(2),
               );
-            } else if (saleFromDb > 0 && netBase > 0 && saleFromDb < netBase && taxRate != null) {
-              realPrice = Number(
-                (saleFromDb * (1 + taxRate)).toFixed(2),
-              );
+            } else if (
+              saleFromDb > 0 &&
+              netBase > 0 &&
+              saleFromDb < netBase &&
+              taxRate != null
+            ) {
+              realPrice = Number((saleFromDb * (1 + taxRate)).toFixed(2));
             }
             // Green = exact sale amount (base − sale)
             if (realPrice != null && realPrice < baseWithTax) {
@@ -316,21 +330,24 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
                     ) : (
                       <>
                         <span className="text-lg font-bold text-orange-500 sm:text-xl">
-                          {symbol}{(realPrice * rate).toFixed(2)}
+                          {symbol}
+                          {(realPrice * rate).toFixed(2)}
                         </span>
                         {baseWithTax > realPrice && (
-                          <span className="text-xs sm:text-sm text-gray-400 line-through font-medium">
-                            {symbol}{(baseWithTax * rate).toFixed(2)}
+                          <span className="text-xs font-medium text-gray-400 line-through sm:text-sm">
+                            {symbol}
+                            {(baseWithTax * rate).toFixed(2)}
                           </span>
                         )}
                       </>
                     )}
                   </div>
 
-                  <div className="min-h-[1.375rem] mt-1 flex items-center">
+                  <div className="mt-1 flex min-h-[1.375rem] items-center">
                     {realPrice != null && greenDbSale > 0 ? (
-                      <p className="text-green-600 text-xs font-semibold flex items-center bg-green-50/70 py-0.5 px-2 rounded-md w-fit">
-                        You save {symbol}{(greenDbSale * rate).toFixed(2)}
+                      <p className="flex w-fit items-center rounded-md bg-green-50/70 px-2 py-0.5 text-xs font-semibold text-green-600">
+                        You save {symbol}
+                        {(greenDbSale * rate).toFixed(2)}
                       </p>
                     ) : null}
                   </div>

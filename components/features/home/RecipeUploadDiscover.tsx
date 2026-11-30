@@ -48,8 +48,12 @@ function mapRecipeToReel(r: RecipeListItem): Reel {
 // (that would retrigger useMemo/useEffect and loop setState).
 const EMPTY_RECIPES: RecipeListItem[] = [];
 
-export default function RecipeUploadDiscover() {
-  const { data, isError } = useHomeRecipesQuery();
+export default function RecipeUploadDiscover({
+  initialRecipes = [],
+}: {
+  initialRecipes?: RecipeListItem[];
+}) {
+  const { data, isError } = useHomeRecipesQuery(initialRecipes);
   const recipeItems = data ?? EMPTY_RECIPES;
   const [reels, setReels] = useState<Reel[]>([]);
   const [playingSlug, setPlayingSlug] = useState<string | null>(null);
@@ -59,6 +63,9 @@ export default function RecipeUploadDiscover() {
     () => (isError ? [] : recipeItems.slice(0, 3).map(mapRecipeToReel)),
     [recipeItems, isError],
   );
+
+  // Show SSR/base reels immediately (JS off); enriched list replaces after useEffect
+  const displayReels = reels.length > 0 ? reels : baseReels;
 
   useEffect(() => {
     if (isError) {
@@ -158,14 +165,14 @@ export default function RecipeUploadDiscover() {
             className="mt-5 flex min-w-0 gap-3 overflow-x-auto pb-1 scrollbar-hide sm:mt-6 md:grid md:grid-cols-3 md:overflow-visible md:pb-0"
             style={{ scrollbarWidth: "none" }}
           >
-            {reels.length === 0
+            {displayReels.length === 0
               ? Array.from({ length: 3 }).map((_, i) => (
                 <div
                   key={i}
                   className="aspect-[3/5] w-[46%] min-w-[150px] shrink-0 animate-pulse rounded-2xl bg-stone-200 sm:w-[160px] md:w-auto md:min-w-0"
                 />
               ))
-              : reels.map((reel) => {
+              : displayReels.map((reel) => {
                 const isPlaying = playingSlug === reel.slug && !!reel.videoId;
 
                 return (

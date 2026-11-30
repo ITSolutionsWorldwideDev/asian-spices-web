@@ -1,4 +1,24 @@
 import { pool } from "@/core/db";
+import { getOrSet } from "@/lib/redis/cache";
+import { homeReviewsAllCacheKey, REDIS_TTL } from "@/lib/redis/keys";
+
+/** Home page reviews slider (productId=all) — Redis + DB, shared by Home SSR and API. */
+export const getHomeReviews = async (page = 1) =>
+  getOrSet(homeReviewsAllCacheKey(page), REDIS_TTL.HOME_REVIEWS_ALL, async () => {
+    const limit = 10;
+    const offset = (page - 1) * limit;
+
+    const result = await pool.query(
+      `SELECT id, rating, comment, guest_name, status
+       FROM store_product_reviews
+       WHERE status = 'approved'
+       ORDER BY id DESC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+
+    return result.rows;
+  });
 
 export const getProductReviews = async (productId: string, page = 1) => {
   const limit = 5;

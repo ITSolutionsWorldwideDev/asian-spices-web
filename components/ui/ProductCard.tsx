@@ -15,6 +15,7 @@ import { useGlobalStore } from "@/store/useGlobalStore";
 import { anchorFromClick } from "@/lib/cart-toast-anchor";
 import { getProductPath } from "@/lib/catalog/product-path";
 import { resolveTaxRate } from "@/lib/commerce/tax";
+import type { TaxRule } from "@/types/location";
 
 type Product = {
   id: string;
@@ -45,15 +46,20 @@ interface ProductCardProps {
   products: Product[];
   disableSlicing?: boolean;
   gridClassName?: string;
+  /** SSR tax rules — used until the global store finishes loading */
+  initialTaxRules?: TaxRule[];
 }
 
 export default function ProductCard({
   products,
   disableSlicing = false,
   gridClassName,
+  initialTaxRules,
 }: ProductCardProps) {
   const { symbol, rate } = useCurrencyStore();
-  const { taxRules, taxRulesLoaded } = useGlobalStore();
+  const { taxRules: storeTaxRules, taxRulesLoaded } = useGlobalStore();
+  const taxRules = taxRulesLoaded ? storeTaxRules : (initialTaxRules ?? []);
+  const taxRulesReady = taxRulesLoaded || initialTaxRules !== undefined;
 
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
@@ -98,7 +104,7 @@ export default function ProductCard({
           const netPrice = Number(
             product.min_offered_price || product.base_price || 0,
           );
-          const taxRate = taxRulesLoaded
+          const taxRate = taxRulesReady
             ? resolveTaxRate(taxRules, product.category_id)
             : null;
           const discountValue = Number(product.discount_value);
