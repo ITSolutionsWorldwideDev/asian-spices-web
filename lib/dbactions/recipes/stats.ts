@@ -1,4 +1,5 @@
 import { runQuery } from "@/core/db";
+import { extractYoutubeId } from "@/core/utils";
 
 function formatClock(totalSeconds: number) {
   const s = Math.max(0, Math.round(totalSeconds));
@@ -68,6 +69,37 @@ export async function getYoutubeVideoStats(videoId?: string | null) {
 export async function getYoutubeDurationLabel(videoId?: string | null) {
   const stats = await getYoutubeVideoStats(videoId);
   return stats.duration;
+}
+
+/**
+ * Add YouTube duration + views onto recipe rows (used by home carousel).
+ * Runs on the server so the browser does not call /api/youtube/stats.
+ */
+export async function enrichRecipesWithYoutubeStats<
+  T extends { youtube_url?: string | null },
+>(rows: T[]) {
+  return Promise.all(
+    rows.map(async (row) => {
+      const videoId = row.youtube_url
+        ? extractYoutubeId(row.youtube_url)
+        : null;
+
+      if (!videoId) {
+        return {
+          ...row,
+          youtube_duration: "",
+          youtube_views: 0,
+        };
+      }
+
+      const stats = await getYoutubeVideoStats(videoId);
+      return {
+        ...row,
+        youtube_duration: stats.duration || "",
+        youtube_views: stats.views || 0,
+      };
+    }),
+  );
 }
 
 export async function getRecipeViewCount(recipeId: string) {

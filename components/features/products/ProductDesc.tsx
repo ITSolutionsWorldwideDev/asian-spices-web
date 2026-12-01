@@ -27,23 +27,30 @@ import { useGlobalStore } from "@/store/useGlobalStore";
 import Link from "next/link";
 import { anchorFromClick } from "@/lib/cart-toast-anchor";
 import { resolveTaxRate } from "@/lib/commerce/tax";
+import type { TaxRule } from "@/types/location";
 
 export default function ProductDesc({
   product,
   category,
+  initialTaxRules,
 }: {
   product: Product;
   category: string;
+  /** SSR tax rules so prices show with JS off (same as ProductCard) */
+  initialTaxRules?: TaxRule[];
 }) {
   const router = useRouter();
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
   const { symbol, rate } = useCurrencyStore();
-  const { taxRules, taxRulesLoaded } = useGlobalStore();
+  const { taxRules: storeTaxRules, taxRulesLoaded } = useGlobalStore();
   const { toggleWishlist, isInWishlist } = useWishlistActions();
   const { addToCart } = useCartStore();
 
-  const taxRate = taxRulesLoaded
+  // Prefer live store after JS loads; fall back to SSR seed for JS-off / first HTML
+  const taxRules = taxRulesLoaded ? storeTaxRules : (initialTaxRules ?? []);
+  const taxRulesReady = taxRulesLoaded || initialTaxRules !== undefined;
+  const taxRate = taxRulesReady
     ? resolveTaxRate(taxRules, product.category_id)
     : null;
 

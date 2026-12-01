@@ -7,7 +7,9 @@ import {
   REDIS_TTL,
 } from "@/lib/redis/keys";
 
-async function fetchProductsFromDb(filters: any) {
+async function fetchProductsFromDb(
+  filters: any,
+): Promise<{ products: any[]; total: number }> {
   const {
     category,
     subcategories,
@@ -72,7 +74,8 @@ async function fetchProductsFromDb(filters: any) {
         WHERE rv.product_id = p.id
           AND rv.status = 'approved'
       ) AS avg_rating,
-      ${rankField}
+      ${rankField},
+      COUNT(*) OVER()::int AS __total
     FROM store_products p
     ${joinType} (
       SELECT 
@@ -212,10 +215,37 @@ async function fetchProductsFromDb(filters: any) {
   }
 
   const result = await pool.query(query, values);
-  return result.rows.map((row: any) => ({
-    ...row,
-    image: row.image ? toCleanImageUrl(row.image) : row.image,
-  }));
+
+  // Empty page (e.g. ?page=999) has no rows, so COUNT(*) OVER() never runs.
+  // Probe page 1 with limit 1 to recover the real total for pagination.
+  if (
+    result.rows.length === 0 &&
+    limit != null &&
+    Number(limit) > 0 &&
+    Number(page) > 1
+  ) {
+    const probe = await fetchProductsFromDb({
+      ...filters,
+      page: 1,
+      limit: 1,
+    });
+    return { products: [], total: probe.total };
+  }
+
+  const total =
+    result.rows[0]?.__total != null
+      ? Number(result.rows[0].__total)
+      : result.rows.length;
+
+  const products = result.rows.map((row: any) => {
+    const { __total, ...rest } = row;
+    return {
+      ...rest,
+      image: rest.image ? toCleanImageUrl(rest.image) : rest.image,
+    };
+  });
+
+  return { products, total };
 }
 
 function hasNoListingFilters(filters: any) {
@@ -264,13 +294,18 @@ function shouldCacheListingFirstPage(filters: any) {
   );
 }
 
-export const getProducts = async (filters: any) => {
+/** Listing pages need total count for numbered pagination. */
+export const getProductsListing = async (filters: any) => {
+  const page = Number(filters?.page ?? 1);
+  const limit = Number(filters?.limit ?? 20);
+
   if (shouldCacheHomeExploreAll(filters)) {
-    return getOrSet(
+    const cached = await getOrSet(
       homeExploreAllCacheKey(filters?.countryCode || "NL"),
       REDIS_TTL.HOME_EXPLORE_ALL,
       () => fetchProductsFromDb(filters),
     );
+    return normalizeListingResult(cached, page, limit);
   }
 
   if (shouldCacheListingFirstPage(filters)) {
@@ -279,7 +314,7 @@ export const getProducts = async (filters: any) => {
         ? filters.category
         : "all";
 
-    return getOrSet(
+    const cached = await getOrSet(
       getFirst20ProductOfEachCategoryCacheKey(
         categoryKey,
         filters?.countryCode || "NL",
@@ -287,7 +322,53 @@ export const getProducts = async (filters: any) => {
       REDIS_TTL.GET_FIRST_20_PRODUCT_OF_EACH_CATEGORY,
       () => fetchProductsFromDb(filters),
     );
+    return normalizeListingResult(cached, page, limit);
   }
 
-  return fetchProductsFromDb(filters);
+  const result = await fetchProductsFromDb(filters);
+  return normalizeListingResult(result, page, limit);
 };
+
+/** Product rows only — flash sale, explore, and other array callers. */
+export const getProducts = async (filters: any) => {
+  const { products } = await getProductsListing(filters);
+  return products;
+};
+
+/** DB-only product rows (no Redis) — used by the home page bundle cache. */
+export async function getProductsUncached(filters: any) {
+  const page = Number(filters?.page ?? 1);
+  const limit = Number(filters?.limit ?? 20);
+  const result = await fetchProductsFromDb(filters);
+  return normalizeListingResult(result, page, limit).products;
+}
+
+/** Accept new `{ products, total }` or older cached arrays from Redis. */
+function normalizeListingResult(
+  result: { products: any[]; total: number } | any[],
+  page: number,
+  limit: number,
+) {
+  if (Array.isArray(result)) {
+    return {
+      products: result,
+      pagination: {
+        total: result.length,
+        page,
+        pageSize: limit,
+        totalPages: Math.max(1, Math.ceil(result.length / Math.max(limit, 1))),
+      },
+    };
+  }
+
+  const total = Number(result.total) || 0;
+  return {
+    products: result.products || [],
+    pagination: {
+      total,
+      page,
+      pageSize: limit,
+      totalPages: Math.max(1, Math.ceil(total / Math.max(limit, 1))),
+    },
+  };
+}

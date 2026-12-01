@@ -14,6 +14,7 @@ import { DeferredGenieChatWidget } from "@/components/features/chatbot/DeferredG
 import { DeferredFurkiChatWidget } from "@/components/features/chatbot/DeferredFurkiChatWidget";
 import SessionWatcher from "@/components/features/auth/SessionWatcher";
 import { QueryProvider } from "@/lib/react-query";
+import type { Currency } from "@/types/currency";
 
 function isRecipePath(pathname: string | null) {
   if (!pathname) return false;
@@ -28,7 +29,13 @@ function isGatePath(pathname: string | null) {
   return pathname.startsWith("/site-access") || pathname.startsWith("/coming-soon");
 }
 
-export default function Providers({ children }: { children: React.ReactNode }) {
+export default function Providers({
+  children,
+  initialCurrencies,
+}: {
+  children: React.ReactNode;
+  initialCurrencies?: Currency[];
+}) {
   const pathname = usePathname();
   const isHealthPage = pathname?.startsWith("/healthyliving") ?? false;
   const isRecipePage = isRecipePath(pathname);
@@ -42,7 +49,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     <SessionProvider refetchOnWindowFocus={false} refetchInterval={60}>
       <QueryProvider>
         <SessionWatcher />
-        <CurrencyProvider>
+        <CurrencyProvider initialCurrencies={initialCurrencies}>
           <GlobalDataProvider>
             <CartSyncProvider>
               {children}

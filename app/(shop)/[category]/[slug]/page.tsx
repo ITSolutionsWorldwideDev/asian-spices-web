@@ -4,11 +4,26 @@
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import FilterSidebar from "@/components/features/products/FilterSidebar";
-import InfiniteProducts from "@/components/features/products/InfiniteProducts";
-import SortDropdown from "@/components/features/products/filters/SortDropdown";
+import ProductListingSection from "@/components/features/products/ProductListingSection";
 import ProductDescrption from "@/components/features/products/detail/DescMain";
 import ProductNotFound from "@/components/features/products/detail/ProductNotFound";
+import {
+  getStoreCategoryBySlug,
+  getStoreSubcategoryBySlug,
+} from "@/lib/dbactions/categories";
+import {
+  getProductBySlug,
+  getProductReviewsSummary,
+  getRelatedProducts,
+} from "@/lib/dbactions/products";
+import { getTaxRules } from "@/lib/dbactions/tax-rules";
+import { resolveCountry } from "@/lib/commerce/country";
+import { getProductMetadata } from "@/lib/seo/product-metadata";
+import { getProductJsonLd } from "@/lib/seo/schema";
+import JsonLd from "@/components/seo/JsonLd";
+import { subcategoryContentMap, categoryContent } from "@/data/categoryContent";
+import CategoryHeroDescription from "@/components/features/category/CategoryHeroDescription";
+import { parseCategoryGuide } from "@/lib/catalog/category-helpers";
 
 function formatHeroHeading(heading: string, fallbackName: string) {
   const trimmed = heading?.trim();
@@ -19,23 +34,6 @@ function formatHeroHeading(heading: string, fallbackName: string) {
   }
   return `Explore Our ${trimmed}`;
 }
-import {
-  getStoreCategoryBySlug,
-  getStoreSubcategoryBySlug,
-} from "@/lib/dbactions/categories";
-import {
-  getProductBySlug,
-  getProductReviewsSummary,
-  getRelatedProducts,
-} from "@/lib/dbactions/products";
-import { resolveCountry } from "@/lib/commerce/country";
-import { getProductMetadata } from "@/lib/seo/product-metadata";
-import { getProductJsonLd } from "@/lib/seo/schema";
-import JsonLd from "@/components/seo/JsonLd";
-import { subcategoryContentMap, categoryContent } from "@/data/categoryContent";
-import CategoryHeroDescription from "@/components/features/category/CategoryHeroDescription";
-import { parseCategoryGuide } from "@/lib/catalog/category-helpers";
-
 
 type Filters = {
   category: string;
@@ -52,20 +50,6 @@ type Filters = {
 const cachedGetProduct = cache(async (slug: string, country: string) =>
   getProductBySlug(slug, country),
 );
-
-function ProductSection({ filters }: { filters: Filters }) {
-  // First page + Load More both come from TanStack (/api/products)
-  // Brands + subcategories also come from TanStack (/api/category/[slug])
-  return (
-    <div className="relative z-0 grid lg:grid-cols-[260px_1fr] gap-6 container mx-auto p-5">
-      <FilterSidebar subcategories={[]} brands={[]} slugLinks />
-      <div className="relative min-w-0 bg-white">
-        <SortDropdown />
-        <InfiniteProducts filters={filters} />
-      </div>
-    </div>
-  );
-}
 
 export async function generateMetadata({
   params,
@@ -147,9 +131,11 @@ async function renderProductPage(
     );
   }
 
-  const [relatedProducts, reviewStats] = await Promise.all([
+  const [relatedProducts, reviewStats, initialTaxRules] = await Promise.all([
     getRelatedProducts(product.category_id, country),
     getProductReviewsSummary(product.id),
+    // Needed so price HTML is present with JS off
+    getTaxRules(country),
   ]);
 
   const enrichedProduct = {
@@ -166,6 +152,8 @@ async function renderProductPage(
         product={JSON.parse(JSON.stringify(enrichedProduct))}
         relatedProducts={JSON.parse(JSON.stringify(relatedProducts || []))}
         category={product.category_name || categoryLabel}
+        country={country}
+        initialTaxRules={JSON.parse(JSON.stringify(initialTaxRules))}
       />
     </>
   );
@@ -270,7 +258,7 @@ export default async function CategorySlugPage({
         </section>
 
         {/* Products Section */}
-        <ProductSection filters={filters} />
+        <ProductListingSection filters={filters} slugLinks />
 
         <div className="container mx-auto px-5">
           {/* 4. Frequently Asked Questions (Products ke baad) */}

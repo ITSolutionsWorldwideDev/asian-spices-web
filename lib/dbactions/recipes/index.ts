@@ -17,6 +17,7 @@ export { getRelatedRecipes, type RelatedRecipe } from "./related";
 export {
   getYoutubeVideoStats,
   getYoutubeDurationLabel,
+  enrichRecipesWithYoutubeStats,
   getRecipeViewCount,
   getRecipeFavoriteCount,
   isRecipeFavorited,

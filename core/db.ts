@@ -28,8 +28,8 @@ export const pool =
     connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL2),
     // 🟢 OPTIMIZED: Scaled settings tailored to prevent pool exhaustion
     max: 10,
-    idleTimeoutMillis: 20000,
-    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 20000,
   });
 
 // pool.on("connect", () => {

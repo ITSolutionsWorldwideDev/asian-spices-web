@@ -7,6 +7,7 @@ import GlobalLoader from "@/components/ui/GlobalLoader";
 import Nav from "@/components/layout/Nav";
 import ConditionalFooter from "@/components/layout/ConditionalFooter";
 import { getShopCategories } from "@/lib/dbactions/categories";
+import { getCurrencies } from "@/lib/dbactions/currencies";
 import GoogleTagManager, {
   GoogleTagManagerBody,
   GoogleTagManagerHead,
@@ -73,11 +74,13 @@ export default async function RootLayout({
 }>) {
   // Overall store rating — shown on every page via LocalBusiness AggregateRating.
   // Product pages still emit a separate Product schema with that product's rating only.
-  // Categories loaded here (not via async SC inside Providers) so Nav SSR has QueryClient.
-  const [siteReviews, initialShopCategories] = await Promise.all([
-    getSiteReviewsSummary(),
-    getShopCategories(),
-  ]);
+  // Categories + currencies loaded here so Nav / CurrencyProvider can SSR without client fetch.
+  const [siteReviews, initialShopCategories, initialCurrencies] =
+    await Promise.all([
+      getSiteReviewsSummary(),
+      getShopCategories(),
+      getCurrencies(),
+    ]);
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -96,7 +99,7 @@ export default async function RootLayout({
 
         <GoogleTagManager />
 
-        <Providers>
+        <Providers initialCurrencies={initialCurrencies}>
           <GlobalLoader />
           <Nav initialShopCategories={initialShopCategories} />
           {children}

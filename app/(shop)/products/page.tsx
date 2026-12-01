@@ -15,9 +15,7 @@ export const metadata: Metadata = {
   },
 };
 
-import FilterSidebar from "@/components/features/products/FilterSidebar";
-import InfiniteProducts from "@/components/features/products/InfiniteProducts";
-import SortDropdown from "@/components/features/products/filters/SortDropdown";
+import ProductListingSection from "@/components/features/products/ProductListingSection";
 
 interface PageProps {
   searchParams: Promise<{
@@ -42,24 +40,6 @@ type Filters = {
   search?: string;
   page: number;
 };
-
-function ProductSection({
-  filters,
-}: {
-  filters: Filters & { sort: string };
-}) {
-  // Products + sidebar categories/brands all come from TanStack
-  // (/api/products and /api/category/all)
-  return (
-    <div className="relative z-0 grid lg:grid-cols-[260px_1fr] gap-6 container mx-auto p-5">
-      <FilterSidebar subcategories={[]} brands={[]} />
-      <div className="relative min-w-0 bg-white">
-        <SortDropdown />
-        <InfiniteProducts filters={filters} />
-      </div>
-    </div>
-  );
-}
 
 export default async function AllProductsPage({ searchParams }: PageProps) {
   const params = await searchParams;
@@ -122,7 +102,7 @@ export default async function AllProductsPage({ searchParams }: PageProps) {
       </section>
 
       {/* 2. Products Section */}
-      <ProductSection filters={filters} />
+      <ProductListingSection filters={filters} />
 
       {/* 3. Frequently Asked Questions (Below Products) */}
       <div className="container mx-auto px-5">

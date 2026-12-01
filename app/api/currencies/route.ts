@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/core/db";
+import { getCurrencies } from "@/lib/dbactions/currencies";
 
 export async function GET() {
   try {
-    const result = await pool.query(
-      "SELECT id, name, code, symbol,is_base FROM currencies",
-    );
-
-    return NextResponse.json(result.rows);
+    // Same Redis-backed list used by root layout SSR
+    const rows = await getCurrencies();
+    return NextResponse.json(rows);
   } catch (error) {
     return NextResponse.json(
       { error: "Failed to fetch currencies" },

@@ -1,13 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { Currency } from "@/types/currency";
 import { fetchCurrencies, fetchCurrencyRate } from "./api";
 import { currencyKeys } from "./keys";
 
-export function useCurrenciesQuery() {
+/** Optional SSR seed from root layout so first paint skips /api/currencies */
+export function useCurrenciesQuery(initialData?: Currency[]) {
   return useQuery({
     queryKey: currencyKeys.list(),
     queryFn: fetchCurrencies,
+    initialData: initialData?.length ? initialData : undefined,
   });
 }
 

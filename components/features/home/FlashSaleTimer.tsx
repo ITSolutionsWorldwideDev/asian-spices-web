@@ -55,15 +55,18 @@ function getTimeLeft(
   return { timeLeft: splitDiff(diff), isTimeUp: false };
 }
 
+const EMPTY_TIME: TimeLeft = { days: 0, hours: 0, minutes: 0, seconds: 0 };
+
 export const FlashSaleTimer: React.FC<FlashSaleTimerProps> = ({
   startDate,
   endDate,
   cycleDays,
 }) => {
-  // First paint uses the real countdown (SSR / JS off); interval keeps ticking when JS is on
-  const initial = getTimeLeft(startDate, endDate, cycleDays);
-  const [timeLeft, setTimeLeft] = useState<TimeLeft>(initial.timeLeft);
-  const [isTimeUp, setIsTimeUp] = useState(initial.isTimeUp);
+  // Stable zeros on server + first client paint so hydration matches.
+  // Real countdown starts in useEffect after mount (Date.now differs across SSR/client).
+  const [timeLeft, setTimeLeft] = useState<TimeLeft>(EMPTY_TIME);
+  const [isTimeUp, setIsTimeUp] = useState(false);
+  const [hasMounted, setHasMounted] = useState(false);
 
   const formatTime = (time: number) => (time < 10 ? `0${time}` : String(time));
 
@@ -75,6 +78,7 @@ export const FlashSaleTimer: React.FC<FlashSaleTimerProps> = ({
     };
 
     tick();
+    setHasMounted(true);
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [startDate, endDate, cycleDays]);
@@ -90,7 +94,13 @@ export const FlashSaleTimer: React.FC<FlashSaleTimerProps> = ({
   const units = ["DAYS", "HOURS", "MINUTES", "SECONDS"] as const;
 
   return (
-    <div className="flex items-center justify-center gap-1 sm:gap-1.5 md:gap-2">
+    // Hide until mounted so users don't briefly see 00:00:00:00
+    <div
+      className={`flex items-center justify-center gap-1 sm:gap-1.5 md:gap-2 ${
+        hasMounted ? "opacity-100" : "opacity-0"
+      }`}
+      aria-hidden={!hasMounted}
+    >
       {units.map((label, idx) => {
         const value =
           label === "DAYS"

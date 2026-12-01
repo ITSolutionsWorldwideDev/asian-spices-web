@@ -25,7 +25,7 @@ const banners: {
 }[] = [
   {
     id: 1,
-    src: "/assets/home/homeheaderimages/banner-2.jpg",
+    src: "/assets/home/homeheaderimages/banner-2.webp",
     alt: "Asian Spices product collection",
 
     overlay: {
@@ -41,7 +41,7 @@ const banners: {
   },
   {
     id: 2,
-    src: "/assets/home/homeheaderimages/banner-3.jpg",
+    src: "/assets/home/homeheaderimages/banner-3.webp",
     alt: "Asian Spices grocery bag",
     overlay: {
       line1: "Indian Grocery Store & Tropical Market",
@@ -55,7 +55,7 @@ const banners: {
   },
   {
     id: 3,
-    src: "/assets/home/homeheaderimages/banner-1.jpg",
+    src: "/assets/home/homeheaderimages/banner-1.webp",
     alt: "Asian Spices grocery products in a wheat field",
     overlay: {
       line1: "Asian Market Store:",

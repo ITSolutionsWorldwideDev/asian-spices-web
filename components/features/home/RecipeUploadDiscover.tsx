@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CloudUpload, Play, ArrowRight, Upload } from "lucide-react";
 import RecipeThumbnail from "@/components/features/recipes/RecipeThumbnail";
@@ -35,17 +35,18 @@ function mapRecipeToReel(r: RecipeListItem): Reel {
     slug: r.slug,
     title: r.title,
     image: r.thumbnail_url || null,
-    viewsLabel: formatViews(r.total_views),
+    // Prefer YouTube views from server enrichment; fall back to DB total_views
+    viewsLabel:
+      formatViews(r.youtube_views) || formatViews(r.total_views),
     handle: r.category_slug ? `@${r.category_slug}` : "@asian-spices",
     videoId: r.youtube_url
       ? extractYoutubeData(r.youtube_url)?.videoId || null
       : null,
-    duration: "",
+    duration: r.youtube_duration || "",
   };
 }
 
 // Stable fallback so `data ?? EMPTY` does not create a new [] every render
-// (that would retrigger useMemo/useEffect and loop setState).
 const EMPTY_RECIPES: RecipeListItem[] = [];
 
 export default function RecipeUploadDiscover({
@@ -55,56 +56,13 @@ export default function RecipeUploadDiscover({
 }) {
   const { data, isError } = useHomeRecipesQuery(initialRecipes);
   const recipeItems = data ?? EMPTY_RECIPES;
-  const [reels, setReels] = useState<Reel[]>([]);
   const [playingSlug, setPlayingSlug] = useState<string | null>(null);
 
-  // Same mapping as before — only the /api/recipes fetch moved to TanStack
-  const baseReels = useMemo(
+  // Duration/views already come from the server with the recipe list
+  const displayReels = useMemo(
     () => (isError ? [] : recipeItems.slice(0, 3).map(mapRecipeToReel)),
     [recipeItems, isError],
   );
-
-  // Show SSR/base reels immediately (JS off); enriched list replaces after useEffect
-  const displayReels = reels.length > 0 ? reels : baseReels;
-
-  useEffect(() => {
-    if (isError) {
-      console.error("Failed to load recipes");
-      setReels([]);
-      return;
-    }
-
-    let cancelled = false;
-    setReels(baseReels);
-
-    // Optional YouTube duration / view enrichment (same as before)
-    (async () => {
-      const withStats = await Promise.all(
-        baseReels.map(async (reel) => {
-          if (!reel.videoId) return reel;
-          try {
-            const res = await fetch(
-              `/api/youtube/stats?id=${encodeURIComponent(reel.videoId)}`,
-            );
-            const stats = await res.json();
-            return {
-              ...reel,
-              duration: stats.duration || "",
-              viewsLabel: formatViews(stats.views) || reel.viewsLabel,
-            };
-          } catch {
-            return reel;
-          }
-        }),
-      );
-
-      if (!cancelled) setReels(withStats);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [baseReels, isError]);
 
   return (
     <section className="w-full min-w-0 max-w-full pb-0 pt-8 sm:pt-10 md:pt-12">

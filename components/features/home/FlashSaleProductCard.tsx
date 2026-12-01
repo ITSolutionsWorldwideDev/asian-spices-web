@@ -123,10 +123,11 @@ export default function FlashSaleProductCard({
         discount_value: p.discount_value,
         off: offBadge,
         description: stripHtml(p.description || ""),
+        // Highlights/benefits can contain HTML — strip so hover tags show plain text
         qualities: Array.isArray(p.highlights) && p.highlights.length
-          ? p.highlights.map(String).filter(Boolean)
+          ? p.highlights.map((h: unknown) => stripHtml(String(h))).filter(Boolean)
           : p.health_benefits
-            ? [p.health_benefits]
+            ? [stripHtml(String(p.health_benefits))].filter(Boolean)
             : [],
         rating: Number(p.avg_rating) || 0,
         reviews: Number(p.reviews) || 0,

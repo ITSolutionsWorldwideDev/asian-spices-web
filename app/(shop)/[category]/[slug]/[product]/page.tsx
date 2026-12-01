@@ -14,6 +14,7 @@ import {
   getProductReviewsSummary,
   getRelatedProducts,
 } from "@/lib/dbactions/products";
+import { getTaxRules } from "@/lib/dbactions/tax-rules";
 import { resolveCountry } from "@/lib/commerce/country";
 import { getProductMetadata } from "@/lib/seo/product-metadata";
 import { getProductJsonLd } from "@/lib/seo/schema";
@@ -67,9 +68,11 @@ export default async function CategorySubcategoryProductPage({
     );
   }
 
-  const [relatedProducts, reviewStats] = await Promise.all([
+  const [relatedProducts, reviewStats, initialTaxRules] = await Promise.all([
     getRelatedProducts(product.category_id, country),
     getProductReviewsSummary(product.id),
+    // Needed so price HTML is present with JS off
+    getTaxRules(country),
   ]);
 
   const enrichedProduct = {
@@ -86,6 +89,8 @@ export default async function CategorySubcategoryProductPage({
         product={JSON.parse(JSON.stringify(enrichedProduct))}
         relatedProducts={JSON.parse(JSON.stringify(relatedProducts || []))}
         category={product.category_name || category.name}
+        country={country}
+        initialTaxRules={JSON.parse(JSON.stringify(initialTaxRules))}
       />
     </>
   );

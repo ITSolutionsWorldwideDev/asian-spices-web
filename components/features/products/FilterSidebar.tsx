@@ -25,26 +25,21 @@ function Collapsible({
   children: any;
   defaultOpen?: boolean;
 }) {
+  // Track open state — React has no defaultOpen for <details>
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className="border-b border-gray-200 pb-5 mb-5 last:border-b-0 last:pb-0 last:mb-0">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="w-full min-h-[44px] py-2 flex items-center justify-between font-semibold text-gray-800 focus:outline-none cursor-pointer"
-      >
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="border-b border-gray-200 pb-5 mb-5 last:border-b-0 last:pb-0 last:mb-0 group"
+    >
+      <summary className="w-full min-h-[44px] py-2 flex items-center justify-between font-semibold text-gray-800 focus:outline-none cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <span>{title}</span>
-
-        <ChevronDown
-          className={`h-4 w-4 text-gray-400 transition-transform duration-300 ${
-            open ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-
-      {open && <div className="mt-4 space-y-3">{children}</div>}
-    </div>
+        <ChevronDown className="h-4 w-4 text-gray-400 transition-transform duration-300 group-open:rotate-180" />
+      </summary>
+      <div className="mt-4 space-y-3">{children}</div>
+    </details>
   );
 }
 
@@ -440,7 +435,7 @@ export default function FilterSidebar({
 
       {/* 📦 CATEGORIES — View All loads via TanStack (/api/category/all) */}
       {(showCategories || (isAllProductsPage && categoriesLoading)) && (
-        <Collapsible title="Categories" defaultOpen={false}>
+        <Collapsible title="Categories" defaultOpen={true}>
           {isAllProductsPage && categoriesLoading && !(categoryList?.length) ? (
             <p className="text-sm text-gray-500">Loading...</p>
           ) : (
@@ -473,7 +468,7 @@ export default function FilterSidebar({
 
       {/* 🗂️ SUBCATEGORIES — list from TanStack Query, selection from Zustand */}
       {(subList.length > 0 || (slugLinks && subcategoriesLoading)) && (
-        <Collapsible title={subcategoryTitle} defaultOpen={false}>
+        <Collapsible title={subcategoryTitle} defaultOpen={true}>
           {slugLinks && subcategoriesLoading && subList.length === 0 ? (
             <p className="text-sm text-gray-500">Loading...</p>
           ) : (
@@ -513,7 +508,7 @@ export default function FilterSidebar({
 
       {/* 🏷️ BRANDS — category pages load via TanStack (/api/category/[slug]) */}
       {(brandList.length > 0 || (slugLinks && brandsLoading)) && (
-        <Collapsible title="Brands" defaultOpen={false}>
+        <Collapsible title="Brands" defaultOpen={true}>
           {slugLinks && brandsLoading && brandList.length === 0 ? (
             <p className="text-sm text-gray-500">Loading...</p>
           ) : (
@@ -541,7 +536,7 @@ export default function FilterSidebar({
       )}
 
       {/* 🔄 SORT BY */}
-      <Collapsible title="Sort By" defaultOpen={false}>
+      <Collapsible title="Sort By" defaultOpen={true}>
         <div className="space-y-2">
           {[
             { value: "newest", label: "Sort: Newest" },
@@ -722,8 +717,8 @@ export default function FilterSidebar({
         )}
       </div>
 
-      {/* ── Desktop Sticky Sidebar (Desktop Only: hidden lg:block) ── */}
-      <aside className="hidden lg:block relative z-0 self-start h-fit rounded-2xl bg-white p-6 shadow-sm lg:shadow-xl border border-gray-100 lg:sticky lg:top-28">
+      {/* Desktop sticky sidebar — also visible with JS off (was hidden lg:block only) */}
+      <aside className="block relative z-0 self-start h-fit rounded-2xl bg-white p-6 shadow-sm lg:shadow-xl border border-gray-100 lg:sticky lg:top-28">
         {filterControls}
       </aside>
     </div>

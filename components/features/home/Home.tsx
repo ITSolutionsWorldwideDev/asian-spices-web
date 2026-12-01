@@ -7,14 +7,8 @@ import Header from "./Header";
 // import Collections from "./Collections";
 import FlashSale from "./FlashSale";
 import ExploreTheCollection from "./ExploreTheCollection";
-import {
-  getFlashSaleProducts,
-  getHomeReviews,
-  getProducts,
-} from "@/lib/dbactions/products";
-import { getShopCategories } from "@/lib/dbactions/categories";
+import { getHomePageData } from "@/lib/dbactions/home";
 import { getTaxRules } from "@/lib/dbactions/tax-rules";
-import { getHomeRecipes } from "@/lib/dbactions/recipes";
 // import Premium_Spice_Collection from "./PremiumSpiceCollection";
 // import Smart_Appliances from "./SmartAppliances";
 import Story from "./Story";
@@ -37,28 +31,19 @@ function SectionSkeleton({ className = "h-64" }: { className?: string }) {
 }
 
 export default async function Homei() {
-  // Await in the page HTML (not Suspense) so sections are visible with JS off
-  const [
-    flashSaleProducts,
-    initialTaxRules,
-    initialCategories,
-    exploreProducts,
-    homeRecipes,
-    homeReviews,
-  ] = await Promise.all([
-    getFlashSaleProducts("NL"),
+  // One Redis key for home sections; tax rules stay separate (not part of that bundle)
+  const [home, initialTaxRules] = await Promise.all([
+    getHomePageData("NL"),
     getTaxRules("NL"),
-    getShopCategories(),
-    getProducts({
-      category: "all",
-      limit: 10,
-      page: 1,
-      countryCode: "NL",
-      sort: "newest",
-    }),
-    getHomeRecipes(3),
-    getHomeReviews(),
   ]);
+
+  const {
+    flashSaleProducts,
+    categories: initialCategories,
+    exploreProducts,
+    recipes: homeRecipes,
+    reviews: homeReviews,
+  } = home;
 
   return (
     <div className="bg-white">

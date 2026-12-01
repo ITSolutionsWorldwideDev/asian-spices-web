@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
+import type { Currency } from "@/types/currency";
 import { useCurrenciesQuery, useCurrencyRateQuery } from "./queries";
 
 /**
@@ -9,14 +10,16 @@ import { useCurrenciesQuery, useCurrencyRateQuery } from "./queries";
  * but loaded through TanStack Query and synced into the store
  * so existing symbol/rate readers (and getState) keep working.
  */
-export function useCurrencyBootstrap() {
+export function useCurrencyBootstrap(initialCurrencies?: Currency[]) {
   const selectedCurrency = useCurrencyStore((s) => s.selectedCurrency);
   const baseCurrency = useCurrencyStore((s) => s.baseCurrency);
   const hasLoaded = useCurrencyStore((s) => s.hasLoaded);
   const applyCurrencies = useCurrencyStore((s) => s.applyCurrencies);
   const applyRate = useCurrencyStore((s) => s.applyRate);
 
-  const { data: currencies, isSuccess: currenciesReady } = useCurrenciesQuery();
+  // SSR seed from layout avoids a client /api/currencies hit on first load
+  const { data: currencies, isSuccess: currenciesReady } =
+    useCurrenciesQuery(initialCurrencies);
 
   // Only fetch a rate when the selected currency is not the base
   const needsRate = Boolean(selectedCurrency) && selectedCurrency !== baseCurrency;

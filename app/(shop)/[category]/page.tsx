@@ -2,13 +2,32 @@ import type { Metadata } from "next";
 
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import FilterSidebar from "@/components/features/products/FilterSidebar";
-import InfiniteProducts from "@/components/features/products/InfiniteProducts";
-import SortDropdown from "@/components/features/products/filters/SortDropdown";
-import { getStoreCategoryBySlug } from "@/lib/dbactions/categories";
+import ProductListingSection from "@/components/features/products/ProductListingSection";
+import {
+  getShopCategories,
+  getStoreCategoryBySlug,
+} from "@/lib/dbactions/categories";
 import { categoryContent } from "@/data/categoryContent"; // Content data import kiya
 import CategoryHeroDescription from "@/components/features/category/CategoryHeroDescription";
 import { parseCategoryGuide } from "@/lib/catalog/category-helpers";
+
+/** ISR — rebuild category pages at most once per hour */
+export const revalidate = 3600;
+export const dynamicParams = true;
+
+/** Prerender known category slugs at build time */
+export async function generateStaticParams() {
+  const slugs = new Set<string>(Object.keys(categoryContent));
+
+  try {
+    const fromDb = await getShopCategories();
+    fromDb.forEach((c) => slugs.add(c.slug));
+  } catch (error) {
+    console.error("generateStaticParams categories:", error);
+  }
+
+  return Array.from(slugs).map((category) => ({ category }));
+}
 
 function formatHeroHeading(heading: string, fallbackName: string) {
   const trimmed = heading?.trim();
@@ -117,20 +136,6 @@ export async function generateMetadata({
   };
 }
 
-function ProductSection({ filters }: { filters: Filters }) {
-  // First page + Load More both come from TanStack (/api/products)
-  // Brands + subcategories also come from TanStack (/api/category/[slug])
-  return (
-    <div className="relative z-0 grid lg:grid-cols-[260px_1fr] gap-6 container mx-auto p-5">
-      <FilterSidebar subcategories={[]} brands={[]} slugLinks />
-      <div className="relative min-w-0 bg-white">
-        <SortDropdown />
-        <InfiniteProducts filters={filters} />
-      </div>
-    </div>
-  );
-}
-
 export default async function CategoryPage({
   params,
   searchParams,
@@ -181,6 +186,7 @@ export default async function CategoryPage({
       .map((v) => v.trim())
       .filter((v) => v && v !== "null" && v !== "undefined");
 
+  // SSR the requested page/filters so JS-off and crawlers still see products
   const filters: Filters = {
     category: category.slug,
     subcategories: clean(query.subcategories),
@@ -223,7 +229,7 @@ export default async function CategoryPage({
       </section>
 
       {/* Products Section */}
-      <ProductSection filters={filters} />
+      <ProductListingSection filters={filters} slugLinks />
 
       <div className="container mx-auto px-5">
         {/* 4. Frequently Asked Questions (Products ke baad) */}

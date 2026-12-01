@@ -1,16 +1,22 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   fetchExploreProducts,
   fetchFlashSaleProducts,
+  fetchProductDetail,
   fetchProductsList,
+  type ProductDetailResult,
+  type ProductsListResult,
 } from "./api";
 import { productKeys } from "./keys";
 
 const LIST_PAGE_SIZE = 20;
 // Server category pages load products with default country NL
 const SSR_DEFAULT_COUNTRY = "NL";
+/** Product detail stays fresh in React Query on revisit */
+const DETAIL_STALE_TIME = 5 * 60_000; // 5 minutes
+const DETAIL_GC_TIME = 15 * 60_000;
 
 export function useFlashSaleProductsQuery(initialData?: any[]) {
   return useQuery({
@@ -48,44 +54,74 @@ export function useExploreProductsQuery(
   });
 }
 
-/** Category / products listing — infinite pages via existing /api/products */
-export function useProductsInfiniteQuery(
+/** How long a visited category/list page stays fresh in React Query (no refetch) */
+const LIST_STALE_TIME = 5 * 60_000; // 5 minutes
+const LIST_GC_TIME = 15 * 60_000; // keep unused pages in memory a bit longer
+
+/** Category / products listing — one page, driven by URL `page` */
+export function useProductsListQuery(
   filters: Record<string, unknown>,
   country: string,
-  initialProducts?: any[],
+  initialData?: ProductsListResult,
 ) {
   const cleanCountry = (country || "NL").toUpperCase();
-  // Stable key from filters only (country is a separate key part)
-  const filtersKey = JSON.stringify(filters || {});
+  const page = Number(filters?.page || 1);
+  // Exclude page from the filters key so country/filter changes share cleanly
+  const { page: _page, ...filtersWithoutPage } = filters || {};
+  const filtersKey = JSON.stringify(filtersWithoutPage);
 
-  // Optional SSR seed (e.g. /products page) — only when we actually have items
+  // Trust SSR seed for this page (including empty out-of-range pages that still have total)
   const canUseSsrSeed =
     cleanCountry === SSR_DEFAULT_COUNTRY &&
-    Array.isArray(initialProducts) &&
-    initialProducts.length > 0;
+    initialData != null &&
+    Array.isArray(initialData.products) &&
+    (initialData.products.length > 0 ||
+      Number(initialData.pagination?.total) > 0);
 
-  return useInfiniteQuery({
-    queryKey: productKeys.list(filtersKey, cleanCountry),
-    queryFn: ({ pageParam }) =>
+  return useQuery({
+    queryKey: productKeys.list(filtersKey, cleanCountry, page),
+    queryFn: () =>
       fetchProductsList({
-        filters,
+        filters: filtersWithoutPage,
         country: cleanCountry,
-        page: pageParam,
+        page,
         limit: LIST_PAGE_SIZE,
       }),
-    initialPageParam: 1,
-    getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage || lastPage.length < LIST_PAGE_SIZE) return undefined;
-      return allPages.length + 1;
-    },
-    initialData: canUseSsrSeed
-      ? {
-          pages: [initialProducts],
-          pageParams: [1],
-        }
-      : undefined,
-    // Avoid instant refetch of the SSR-seeded first page
-    staleTime: canUseSsrSeed ? 30_000 : 0,
+    // Only seed when the cache is empty — revisit uses cache (no request while fresh)
+    initialData: canUseSsrSeed ? initialData : undefined,
+    initialDataUpdatedAt: canUseSsrSeed ? Date.now() : undefined,
+    staleTime: LIST_STALE_TIME,
+    gcTime: LIST_GC_TIME,
     enabled: Boolean(cleanCountry),
+  });
+}
+
+/** Product detail — SSR first, React Query cache on same-session revisit */
+export function useProductDetailQuery(
+  slug: string,
+  country: string,
+  initialData?: ProductDetailResult,
+) {
+  const cleanSlug = slug || "";
+  const cleanCountry = (country || "NL").toUpperCase();
+
+  const canUseSsrSeed =
+    Boolean(cleanSlug) &&
+    initialData?.product?.id != null &&
+    initialData.product.slug === cleanSlug;
+
+  return useQuery({
+    queryKey: productKeys.detail(cleanSlug, cleanCountry),
+    queryFn: () =>
+      fetchProductDetail({
+        slug: cleanSlug,
+        country: cleanCountry,
+      }),
+    // Only seed when cache is empty — revisit uses cache while fresh
+    initialData: canUseSsrSeed ? initialData : undefined,
+    initialDataUpdatedAt: canUseSsrSeed ? Date.now() : undefined,
+    staleTime: DETAIL_STALE_TIME,
+    gcTime: DETAIL_GC_TIME,
+    enabled: Boolean(cleanSlug && cleanCountry),
   });
 }

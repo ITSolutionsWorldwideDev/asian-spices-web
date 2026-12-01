@@ -1,6 +1,7 @@
 import { pool, runQuery } from "@/core/db";
 import { getOrSet } from "@/lib/redis/cache";
 import { homeRecipesCacheKey, REDIS_TTL } from "@/lib/redis/keys";
+import { enrichRecipesWithYoutubeStats } from "./stats";
 
 type GetRecipesParams = {
   page?: string;
@@ -482,7 +483,7 @@ export async function getRecipeById(id: string) {
 }
 
 /** DB fetch for home recipes carousel (no Redis). */
-async function fetchHomeRecipeRows(limit: number) {
+export async function fetchHomeRecipeRows(limit: number) {
   const { rows } = await runQuery(
     `
     SELECT
@@ -514,17 +515,22 @@ async function fetchHomeRecipeRows(limit: number) {
 /**
  * Home “Discover Real Home Cooking” reels — Redis + DB for limit=3
  * (same key as /api/recipes?limit=3). Shared by Home SSR and API.
+ * Includes youtube_duration / youtube_views so the client need not fetch them.
  */
 export async function getHomeRecipes(limit = 3) {
   // Only the home carousel (limit 3) uses the shared Redis key
   if (limit !== 3) {
-    return fetchHomeRecipeRows(limit);
+    const rows = await fetchHomeRecipeRows(limit);
+    return enrichRecipesWithYoutubeStats(rows);
   }
 
   const data = await getOrSet(
     homeRecipesCacheKey(),
     REDIS_TTL.HOME_RECIPES,
-    () => fetchHomeRecipeRows(3),
+    async () => {
+      const rows = await fetchHomeRecipeRows(3);
+      return enrichRecipesWithYoutubeStats(rows);
+    },
   );
 
   // New cache shape is a rows array; old API cached { items: [...] }
@@ -534,7 +540,7 @@ export async function getHomeRecipes(limit = 3) {
     typeof data === "object" &&
     Array.isArray((data as { items?: any[] }).items)
   ) {
-    return (data as { items: any[] }).items;
+    return enrichRecipesWithYoutubeStats((data as { items: any[] }).items);
   }
 
   return [];

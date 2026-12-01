@@ -13,6 +13,9 @@ export type RecipeListItem = {
   is_featured?: boolean;
   created_at?: string;
   total_views?: number | null;
+  /** Filled on home recipes by server-side YouTube enrichment */
+  youtube_duration?: string | null;
+  youtube_views?: number | null;
   category_id?: number | null;
   category_name?: string | null;
   category_slug?: string | null;

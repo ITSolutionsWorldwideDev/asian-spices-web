@@ -3,10 +3,7 @@ import Link from "next/link";
 import CategoryHeroDescription from "@/components/features/category/CategoryHeroDescription";
 import ComingSoonCategory from "@/components/features/category/ComingSoonCategory";
 import GrandmasRemedyGrid from "@/components/features/healthy-living/GrandmasRemedyGrid";
-import {
-  getProducts,
-  getSubcategories,
-} from "@/lib/dbactions/products";
+import { getListingPageSeed } from "@/lib/dbactions/products";
 
 import FilterSidebar from "@/components/features/products/FilterSidebar";
 import InfiniteProducts from "@/components/features/products/InfiniteProducts";
@@ -119,14 +116,15 @@ export default async function HealthyLivingProductpage({
       }
     : null;
 
-  const [subcategories, products] = filters
-    ? await Promise.all([
-        getSubcategories(catalogMatch!.categorySlug, filters),
-        getProducts(filters),
-      ])
-    : [[], []];
-  const brands: string[] = [];
-  const showProductsComingSoon = !filters || products.length === 0;
+  const listingSeed = filters ? await getListingPageSeed(filters) : null;
+  const products = listingSeed?.products ?? [];
+  const pagination = listingSeed?.pagination;
+  const subcategories = listingSeed?.subcategories ?? [];
+  const brands = listingSeed?.brands ?? [];
+  const initialTaxRules = listingSeed?.initialTaxRules ?? [];
+  // Use total so an empty high page number doesn't look like "coming soon"
+  const showProductsComingSoon =
+    !filters || (pagination?.total ?? products.length) === 0;
   const collectionTitle =
     catalogMatch?.subcategoryName ||
     catalogMatch?.categoryName ||
@@ -200,7 +198,12 @@ export default async function HealthyLivingProductpage({
 
           <div className="relative z-0 min-w-0 bg-white">
             <SortDropdown />
-            <InfiniteProducts initialProducts={products} filters={filters!} />
+            <InfiniteProducts
+              initialProducts={products}
+              initialPagination={pagination}
+              filters={filters!}
+              initialTaxRules={initialTaxRules}
+            />
           </div>
         </div>
       )}

@@ -439,9 +439,13 @@ const ResponsiveNavigation = ({
                 return (
                   <details key={ind} className="border-b border-gray-50 last:border-b-0">
                     <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 marker:content-none [&::-webkit-details-marker]:hidden">
-                      <span className="flex-1 text-[14px] font-medium text-gray-800">
+                      {/* Category name links even with JS off; chevron still expands subs */}
+                      <a
+                        href={categoryHref}
+                        className="flex-1 text-[14px] font-medium text-gray-800"
+                      >
                         {child.heading}
-                      </span>
+                      </a>
                       <ChevronDown className="h-4 w-4 text-gray-400" />
                     </summary>
                     <div className="space-y-0.5 border-t border-gray-100/70 bg-gray-50/80 py-1.5 pl-6 pr-4">
@@ -892,16 +896,29 @@ const ResponsiveNavigation = ({
             Categories
           </p>
           <div className="flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-3">
-            {shopCategoryChildren.map((section, index) => (
-              <label
-                key={index}
-                htmlFor={`no-js-shop-cat-${index}`}
-                className="no-js-shop-label"
-              >
-                <span className="no-js-shop-label-text">{section.heading}</span>
-                <ChevronRight className="no-js-shop-label-icon" />
-              </label>
-            ))}
+            {shopCategoryChildren.map((section, index) => {
+              // Same href as the JS mega menu "View all" for this category
+              const categoryHref =
+                section.category?.find((item) => item.name === "View all")
+                  ?.href || "products";
+
+              return (
+                <label
+                  key={index}
+                  htmlFor={`no-js-shop-cat-${index}`}
+                  className="no-js-shop-label"
+                >
+                  {/* Name is a real link (JS off); chevron/padding still selects the panel */}
+                  <a
+                    href={`/${categoryHref}`}
+                    className="no-js-shop-label-text"
+                  >
+                    {section.heading}
+                  </a>
+                  <ChevronRight className="no-js-shop-label-icon" />
+                </label>
+              );
+            })}
           </div>
         </aside>
 

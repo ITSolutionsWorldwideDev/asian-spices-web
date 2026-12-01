@@ -334,6 +334,10 @@ input[type="search"]::-ms-reveal {
   white-space: nowrap;
   font-size: 13px;
   font-weight: 500;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+  flex: 1;
 }
 
 .no-js-shop-menu .no-js-shop-label-icon {

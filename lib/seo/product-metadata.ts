@@ -5,16 +5,17 @@ const META_TITLE_MAX = 60;
 const META_DESCRIPTION_MAX = 160;
 
 export function stripHtml(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, " ")
+  // Decode common entities first so encoded tags like &lt;div&gt; get removed too
+  let text = html
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/&#39;/gi, "'");
+
+  text = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return text;
 }
 
 function truncateAtWord(text: string, maxLength: number): string {
