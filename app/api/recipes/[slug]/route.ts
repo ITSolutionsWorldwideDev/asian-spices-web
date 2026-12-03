@@ -15,7 +15,7 @@ export async function GET(
   try {
     const { slug } = await params;
 
-    if (slug === PAKISTANI_BROWN_RICE_SLUG) {
+    if (slug === PAKISTANI_BROWN_RICE_SLUG && redis) {
       try {
         const cached = await redis.get(
           REDIS_KEYS.PAKISTANI_BROWN_RICE_EASY_TARKA_CHAVAL,
@@ -123,7 +123,7 @@ export async function GET(
       },
     };
 
-    if (slug === PAKISTANI_BROWN_RICE_SLUG) {
+    if (slug === PAKISTANI_BROWN_RICE_SLUG && redis) {
       try {
         await redis.set(
           REDIS_KEYS.PAKISTANI_BROWN_RICE_EASY_TARKA_CHAVAL,

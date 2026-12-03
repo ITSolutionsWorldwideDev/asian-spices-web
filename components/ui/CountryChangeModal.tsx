@@ -2,10 +2,12 @@
 
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useGlobalStore } from "@/store/useGlobalStore";
 import { Globe, AlertTriangle } from "lucide-react";
 
 export default function CountryChangeModal() {
+  const router = useRouter();
   const { pendingCountryChange, setPendingCountryChange, confirmCountryChange, countries } = useGlobalStore();
 
   if (!pendingCountryChange) return null;
@@ -13,6 +15,12 @@ export default function CountryChangeModal() {
   const targetCountryName = countries.find(
     (c) => c.iso2.toUpperCase() === pendingCountryChange.toUpperCase()
   )?.name || pendingCountryChange;
+
+  // Apply country, then refresh so server pages reload prices for the new country
+  const handleConfirm = () => {
+    confirmCountryChange();
+    router.refresh();
+  };
 
   return (
     <div
@@ -63,7 +71,7 @@ export default function CountryChangeModal() {
           
           <button
             type="button"
-            onClick={confirmCountryChange}
+            onClick={handleConfirm}
             className="px-4 py-2 text-sm font-medium bg-black text-white dark:bg-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-100 rounded-lg shadow-sm transition-all focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
           >
             Change Location

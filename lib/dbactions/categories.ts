@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { pool } from "@/core/db";
 import { getOrSet } from "@/lib/redis/cache";
 import { REDIS_KEYS, REDIS_TTL } from "@/lib/redis/keys";
@@ -9,7 +10,8 @@ type ShopCategory = {
   subcategories: { id: string; name: string; slug: string }[];
 };
 
-async function fetchShopCategoriesFromDb(): Promise<ShopCategory[]> {
+/** DB-only shop categories (no Redis) — used by the home page bundle cache. */
+export async function fetchShopCategoriesFromDb(): Promise<ShopCategory[]> {
   const { rows } = await pool.query<{
     id: string;
     name: string;
@@ -58,13 +60,15 @@ async function fetchShopCategoriesFromDb(): Promise<ShopCategory[]> {
   return Array.from(map.values());
 }
 
-/** Active categories + subcategories for the shop mega menu */
-export const getShopCategories = async (): Promise<ShopCategory[]> =>
+/** Active categories + subcategories for the shop mega menu.
+ *  cache() = one fetch per request when layout + Home both call this. */
+export const getShopCategories = cache(async (): Promise<ShopCategory[]> =>
   getOrSet(
     REDIS_KEYS.SHOP_CATEGORIES,
     REDIS_TTL.SHOP_CATEGORIES,
     fetchShopCategoriesFromDb,
-  );
+  ),
+);
 
 export const getStoreCategoryBySlug = async (slug: string) => {
   const normalized = (slug || "").toLowerCase().trim();
@@ -195,7 +199,16 @@ export const getCategoryWithSubcategories = async (slug: string) => {
     const category = categoryResult.rows[0];
 
     const subCategoryResult = await pool.query(
-      `SELECT id, name, slug
+      `SELECT
+         id,
+         name,
+         slug,
+         (
+           SELECT COUNT(*)::int
+           FROM store_products p
+           WHERE p.subcategory_id = store_subcategories.id
+             AND p.status = 1
+         ) AS product_count
        FROM store_subcategories
        WHERE category_id = $1
        ORDER BY name ASC`,

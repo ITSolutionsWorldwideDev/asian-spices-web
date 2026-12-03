@@ -6,6 +6,12 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
+import { useCategoryFilterStore } from "@/store/useCategoryFilterStore";
+import {
+  useCategoryBrandsQuery,
+  useCategoryFilterCategoriesQuery,
+  useCategorySubcategoriesQuery,
+} from "@/tanstack-queries/product_categories";
 
 // =========================
 // 🔹 COLLAPSIBLE
@@ -19,26 +25,21 @@ function Collapsible({
   children: any;
   defaultOpen?: boolean;
 }) {
+  // Track open state — React has no defaultOpen for <details>
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className="border-b border-gray-200 pb-5 mb-5 last:border-b-0 last:pb-0 last:mb-0">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="w-full min-h-[44px] py-2 flex items-center justify-between font-semibold text-gray-800 focus:outline-none cursor-pointer"
-      >
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="border-b border-gray-200 pb-5 mb-5 last:border-b-0 last:pb-0 last:mb-0 group"
+    >
+      <summary className="w-full min-h-[44px] py-2 flex items-center justify-between font-semibold text-gray-800 focus:outline-none cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <span>{title}</span>
-
-        <ChevronDown
-          className={`h-4 w-4 text-gray-400 transition-transform duration-300 ${
-            open ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-
-      {open && <div className="mt-4 space-y-3">{children}</div>}
-    </div>
+        <ChevronDown className="h-4 w-4 text-gray-400 transition-transform duration-300 group-open:rotate-180" />
+      </summary>
+      <div className="mt-4 space-y-3">{children}</div>
+    </details>
   );
 }
 
@@ -123,10 +124,55 @@ export default function FilterSidebar({
     setMounted(true);
   }, []);
 
-  const showCategories = Boolean(categories?.length);
   const subcategoryTitle = slugLinks ? "Subcategories" : "Categories";
   // Segments of /spices/aromas-colours
   const [activeCategorySlug, activeSubSlug] = pathname.split("/").filter(Boolean);
+  // View All products page uses /api/category/all
+  const isAllProductsPage = pathname === "/products";
+
+  // TanStack Query loads the subcategory list; Zustand remembers checkbox selection
+  const selectedCategories = useCategoryFilterStore((s) => s.selectedCategories);
+  const setSelectedCategories = useCategoryFilterStore(
+    (s) => s.setSelectedCategories,
+  );
+  const clearCategories = useCategoryFilterStore((s) => s.clearCategories);
+
+  const categorySlugForQuery = slugLinks
+    ? activeCategorySlug || ""
+    : isAllProductsPage
+      ? "all"
+      : "";
+
+  const useTanstackSidebar = Boolean(categorySlugForQuery);
+
+  const { data: queriedSubcategories = [], isPending: subcategoriesLoading } =
+    useCategorySubcategoriesQuery(categorySlugForQuery);
+
+  const { data: queriedBrands = [], isPending: brandsLoading } =
+    useCategoryBrandsQuery(categorySlugForQuery);
+
+  const { data: queriedCategories = [], isPending: categoriesLoading } =
+    useCategoryFilterCategoriesQuery(categorySlugForQuery);
+
+  // Category pages: list + counts from TanStack Query (/api/category/[slug])
+  const subList =
+    slugLinks && (queriedSubcategories.length > 0 || !subcategoriesLoading)
+      ? queriedSubcategories
+      : subcategories;
+
+  // Category pages + View All: brands from TanStack; other pages keep SSR props
+  const brandList =
+    useTanstackSidebar && (queriedBrands.length > 0 || !brandsLoading)
+      ? queriedBrands
+      : brands;
+
+  // View All: top-level categories from TanStack (/api/category/all)
+  const categoryList =
+    isAllProductsPage && (queriedCategories.length > 0 || !categoriesLoading)
+      ? queriedCategories
+      : categories;
+
+  const showCategories = Boolean(categoryList?.length);
 
   const { symbol, rate, selectedCurrency } = useCurrencyStore();
   const currentSymbol =
@@ -139,6 +185,14 @@ export default function FilterSidebar({
     setMin(searchParams.get("min") || "");
     setMax(searchParams.get("max") || "");
   }, [searchParams]);
+
+  // Keep Zustand selection in sync with ?subcategories= on non-slug pages
+  useEffect(() => {
+    if (slugLinks) return;
+    const fromUrl =
+      searchParams.get("subcategories")?.split(",").filter(Boolean) || [];
+    setSelectedCategories(fromUrl);
+  }, [searchParams, slugLinks, setSelectedCategories]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -249,6 +303,7 @@ export default function FilterSidebar({
     params.delete("page");
     setMin("");
     setMax("");
+    clearCategories();
     updateUrl(params);
   };
 
@@ -267,13 +322,38 @@ export default function FilterSidebar({
 
   const goToSubcategory = (item: any | null) =>
     goToPath(
-      item ? `/${item.category_slug}/${item.slug}` : `/${activeCategorySlug}`,
+      item
+        ? `/${item.category_slug || activeCategorySlug}/${item.slug}`
+        : `/${activeCategorySlug}`,
     );
+
+  // Toggle subcategory: update Zustand, then sync the URL query string
+  const handleSubcategoryToggle = (id: string) => {
+    const next = selectedCategories.includes(id)
+      ? selectedCategories.filter((x) => x !== id)
+      : [...selectedCategories, id];
+
+    setSelectedCategories(next);
+
+    const params = new URLSearchParams(searchParams.toString());
+    if (next.length > 0) {
+      params.set("subcategories", next.join(","));
+    } else {
+      params.delete("subcategories");
+    }
+    updateUrl(params);
+  };
+
+  const handleClearSubcategories = () => {
+    clearCategories();
+    clearFilter("subcategories");
+  };
 
   // =========================
   // SELECTED VALUES & ACTIVE COUNT
   // =========================
-  const selectedSub = getArray("subcategories");
+  // Selection comes from Zustand on query-filter pages; URL path on slug pages
+  const selectedSub = slugLinks ? getArray("subcategories") : selectedCategories;
   const selectedBrands = getArray("brands");
   const hasPriceFilter = Boolean(min || max);
   const activeFilterCount =
@@ -301,7 +381,7 @@ export default function FilterSidebar({
     });
   }
   selectedBrands.forEach((bId) => {
-    const brandObj = brands.find((b) => b.brand_id === bId);
+    const brandObj = brandList.find((b) => b.brand_id === bId);
     activeChips.push({
       label: brandObj?.name || bId,
       onRemove: () => updateMultiFilter("brands", bId),
@@ -309,10 +389,10 @@ export default function FilterSidebar({
   });
   if (!slugLinks) {
     selectedSub.forEach((sId) => {
-      const subObj = subcategories.find((s) => s.id === sId);
+      const subObj = subList.find((s) => s.id === sId);
       activeChips.push({
         label: subObj?.name || sId,
-        onRemove: () => updateMultiFilter("subcategories", sId),
+        onRemove: () => handleSubcategoryToggle(sId),
       });
     });
   }
@@ -353,24 +433,32 @@ export default function FilterSidebar({
         </div>
       </Collapsible>
 
-      {/* 📦 CATEGORIES */}
-      {showCategories && (
-        <Collapsible title="Categories" defaultOpen={false}>
-          <div className={listClass}>
-            {categories!.map((item) => {
-              const checked = item.slug === activeCategorySlug;
+      {/* 📦 CATEGORIES — View All loads via TanStack (/api/category/all) */}
+      {(showCategories || (isAllProductsPage && categoriesLoading)) && (
+        <Collapsible title="Categories" defaultOpen={true}>
+          {isAllProductsPage && categoriesLoading && !(categoryList?.length) ? (
+            <p className="text-sm text-gray-500">Loading...</p>
+          ) : (
+            <div className={listClass}>
+              {(categoryList || []).map((item) => {
+                const checked = item.slug === activeCategorySlug;
 
-              return (
-                <CheckOption
-                  key={item.id}
-                  label={item.name}
-                  count={item.product_count}
-                  checked={checked}
-                  onChange={() => goToCategory(checked ? null : item)}
-                />
-              );
-            })}
-          </div>
+                return (
+                  <CheckOption
+                    key={item.id}
+                    label={item.name}
+                    count={
+                      item.product_count != null
+                        ? Number(item.product_count)
+                        : undefined
+                    }
+                    checked={checked}
+                    onChange={() => goToCategory(checked ? null : item)}
+                  />
+                );
+              })}
+            </div>
+          )}
 
           <button onClick={() => goToCategory(null)} className={clearClass}>
             Clear Categories
@@ -378,34 +466,38 @@ export default function FilterSidebar({
         </Collapsible>
       )}
 
-      {/* 🗂️ SUBCATEGORIES */}
-      {subcategories.length > 0 && (
-        <Collapsible title={subcategoryTitle} defaultOpen={false}>
-          <div className={listClass}>
-            {subcategories.map((item) => {
-              const checked = slugLinks
-                ? item.slug === activeSubSlug
-                : selectedSub.includes(item.id);
+      {/* 🗂️ SUBCATEGORIES — list from TanStack Query, selection from Zustand */}
+      {(subList.length > 0 || (slugLinks && subcategoriesLoading)) && (
+        <Collapsible title={subcategoryTitle} defaultOpen={true}>
+          {slugLinks && subcategoriesLoading && subList.length === 0 ? (
+            <p className="text-sm text-gray-500">Loading...</p>
+          ) : (
+            <div className={listClass}>
+              {subList.map((item) => {
+                const checked = slugLinks
+                  ? item.slug === activeSubSlug
+                  : selectedCategories.includes(item.id);
 
-              return (
-                <CheckOption
-                  key={item.id}
-                  label={item.name}
-                  count={item.product_count}
-                  checked={checked}
-                  onChange={() =>
-                    slugLinks
-                      ? goToSubcategory(checked ? null : item)
-                      : updateMultiFilter("subcategories", item.id)
-                  }
-                />
-              );
-            })}
-          </div>
+                return (
+                  <CheckOption
+                    key={item.id}
+                    label={item.name}
+                    count={item.product_count}
+                    checked={checked}
+                    onChange={() =>
+                      slugLinks
+                        ? goToSubcategory(checked ? null : item)
+                        : handleSubcategoryToggle(item.id)
+                    }
+                  />
+                );
+              })}
+            </div>
+          )}
 
           <button
             onClick={() =>
-              slugLinks ? goToSubcategory(null) : clearFilter("subcategories")
+              slugLinks ? goToSubcategory(null) : handleClearSubcategories()
             }
             className={clearClass}
           >
@@ -414,20 +506,28 @@ export default function FilterSidebar({
         </Collapsible>
       )}
 
-      {/* 🏷️ BRANDS */}
-      {brands.length > 0 && (
-        <Collapsible title="Brands" defaultOpen={false}>
-          <div className={listClass}>
-            {brands.map((brand) => (
-              <CheckOption
-                key={brand.brand_id}
-                label={brand.name}
-                count={brand.product_count}
-                checked={selectedBrands.includes(brand.brand_id)}
-                onChange={() => updateMultiFilter("brands", brand.brand_id)}
-              />
-            ))}
-          </div>
+      {/* 🏷️ BRANDS — category pages load via TanStack (/api/category/[slug]) */}
+      {(brandList.length > 0 || (slugLinks && brandsLoading)) && (
+        <Collapsible title="Brands" defaultOpen={true}>
+          {slugLinks && brandsLoading && brandList.length === 0 ? (
+            <p className="text-sm text-gray-500">Loading...</p>
+          ) : (
+            <div className={listClass}>
+              {brandList.map((brand) => (
+                <CheckOption
+                  key={brand.brand_id}
+                  label={brand.name}
+                  count={
+                    brand.product_count != null
+                      ? Number(brand.product_count)
+                      : undefined
+                  }
+                  checked={selectedBrands.includes(brand.brand_id)}
+                  onChange={() => updateMultiFilter("brands", brand.brand_id)}
+                />
+              ))}
+            </div>
+          )}
 
           <button onClick={() => clearFilter("brands")} className={clearClass}>
             Clear Brands
@@ -436,7 +536,7 @@ export default function FilterSidebar({
       )}
 
       {/* 🔄 SORT BY */}
-      <Collapsible title="Sort By" defaultOpen={false}>
+      <Collapsible title="Sort By" defaultOpen={true}>
         <div className="space-y-2">
           {[
             { value: "newest", label: "Sort: Newest" },
@@ -617,8 +717,8 @@ export default function FilterSidebar({
         )}
       </div>
 
-      {/* ── Desktop Sticky Sidebar (Desktop Only: hidden lg:block) ── */}
-      <aside className="hidden lg:block relative z-0 self-start h-fit rounded-2xl bg-white p-6 shadow-sm lg:shadow-xl border border-gray-100 lg:sticky lg:top-28">
+      {/* Desktop sticky sidebar — also visible with JS off (was hidden lg:block only) */}
+      <aside className="block relative z-0 self-start h-fit rounded-2xl bg-white p-6 shadow-sm lg:shadow-xl border border-gray-100 lg:sticky lg:top-28">
         {filterControls}
       </aside>
     </div>

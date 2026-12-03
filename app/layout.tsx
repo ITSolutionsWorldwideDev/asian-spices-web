@@ -5,6 +5,9 @@ import { headers } from "next/headers";
 import Providers from "@/components/providers/Providers";
 import GlobalLoader from "@/components/ui/GlobalLoader";
 import Nav from "@/components/layout/Nav";
+import ConditionalFooter from "@/components/layout/ConditionalFooter";
+import { getShopCategories } from "@/lib/dbactions/categories";
+import { getCurrencies } from "@/lib/dbactions/currencies";
 import GoogleTagManager, {
   GoogleTagManagerBody,
   GoogleTagManagerHead,
@@ -71,7 +74,13 @@ export default async function RootLayout({
 }>) {
   // Overall store rating — shown on every page via LocalBusiness AggregateRating.
   // Product pages still emit a separate Product schema with that product's rating only.
-  const siteReviews = await getSiteReviewsSummary();
+  // Categories + currencies loaded here so Nav / CurrencyProvider can SSR without client fetch.
+  const [siteReviews, initialShopCategories, initialCurrencies] =
+    await Promise.all([
+      getSiteReviewsSummary(),
+      getShopCategories(),
+      getCurrencies(),
+    ]);
 
   return (
     <html lang="en-NL" suppressHydrationWarning>
@@ -90,10 +99,12 @@ export default async function RootLayout({
 
         <GoogleTagManager />
 
-        <Providers>
+        <Providers initialCurrencies={initialCurrencies}>
           <GlobalLoader />
-          <Nav />
+          <Nav initialShopCategories={initialShopCategories} />
           {children}
+          {/* Shared footer — hidden on auth/cart/checkout and other no-footer routes */}
+          <ConditionalFooter />
           <CountryChangeModal />
           <CartToast />
         </Providers>

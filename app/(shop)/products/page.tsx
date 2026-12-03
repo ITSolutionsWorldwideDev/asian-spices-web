@@ -1,9 +1,7 @@
 // app/products/page.tsx
 
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
-import Footer from "@/components/layout/Footer";
 import CategoryHeroDescription from "@/components/features/category/CategoryHeroDescription";
 import { allProductsContent, allProductsFaqs } from "@/data/allProductsContent";
 import { getFaqPageJsonLd } from "@/lib/seo/schema";
@@ -17,11 +15,7 @@ export const metadata: Metadata = {
   },
 };
 
-import FilterSidebar from "@/components/features/products/FilterSidebar";
-import InfiniteProducts from "@/components/features/products/InfiniteProducts";
-import SortDropdown from "@/components/features/products/filters/SortDropdown";
-
-import { getBrands, getCategories, getProducts } from "@/lib/dbactions/products";
+import ProductListingSection from "@/components/features/products/ProductListingSection";
 
 interface PageProps {
   searchParams: Promise<{
@@ -46,32 +40,6 @@ type Filters = {
   search?: string;
   page: number;
 };
-
-async function ProductSection({
-  filters,
-}: {
-  filters: Filters & { sort: string };
-}) {
-  const [categories, brands, products] = await Promise.all([
-    getCategories(filters),
-    getBrands("all", filters),
-    getProducts(filters),
-  ]);
-
-  return (
-    <div className="relative z-0 grid lg:grid-cols-[260px_1fr] gap-6 container mx-auto p-5">
-      <FilterSidebar
-        subcategories={[]}
-        categories={categories}
-        brands={brands}
-      />
-      <div className="relative min-w-0 bg-white">
-        <SortDropdown />
-        <InfiniteProducts initialProducts={products} filters={filters} />
-      </div>
-    </div>
-  );
-}
 
 export default async function AllProductsPage({ searchParams }: PageProps) {
   const params = await searchParams;
@@ -134,15 +102,7 @@ export default async function AllProductsPage({ searchParams }: PageProps) {
       </section>
 
       {/* 2. Products Section */}
-      <Suspense
-        fallback={
-          <div className="text-center py-20 text-gray-500">
-            Loading products...
-          </div>
-        }
-      >
-        <ProductSection filters={filters} />
-      </Suspense>
+      <ProductListingSection filters={filters} />
 
       {/* 3. Frequently Asked Questions (Below Products) */}
       <div className="container mx-auto px-5">
@@ -176,8 +136,6 @@ export default async function AllProductsPage({ searchParams }: PageProps) {
           </div>
         </section>
       </div>
-
-      <Footer />
 
       {/* 4. FAQPage Schema */}
       {faqJsonLd && (

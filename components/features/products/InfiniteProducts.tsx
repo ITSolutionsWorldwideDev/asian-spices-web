@@ -1,189 +1,77 @@
-// apps/web/components/layout/products/InfiniteProducts.tsx
-
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { useEffect, useMemo } from "react";
 import ProductCard from "@/components/ui/ProductCard";
+import ProductPagination from "@/components/features/products/ProductPagination";
 import { mapProductCardData } from "@/lib/catalog/map-product-card";
 import { useLoaderStore } from "@/store/useLoaderStore";
 import { useGlobalStore } from "@/store/useGlobalStore";
+import { useProductsListQuery } from "@/tanstack-queries/products";
+import type { TaxRule } from "@/types/location";
 
-const PAGE_SIZE = 20;
-
-export default function InfiniteProducts({ initialProducts, filters }: any) {
-  const { selectedCountry } = useGlobalStore();
-
-  const [products, setProducts] = useState(() =>
-    mapProductCardData(initialProducts),
-  );
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [page, setPage] = useState(2);
-  const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(
-    (initialProducts || []).length >= PAGE_SIZE,
-  );
-
+export default function InfiniteProducts({
+  initialProducts,
+  initialPagination,
+  filters,
+  initialTaxRules,
+}: {
+  initialProducts?: any[];
+  initialPagination?: {
+    total: number;
+    page: number;
+    pageSize: number;
+    totalPages: number;
+  };
+  filters: any;
+  initialTaxRules?: TaxRule[];
+}) {
+  const country = useGlobalStore((s) => s.selectedCountry) || "NL";
   const { show, hide } = useLoaderStore();
-  const isFetchingRef = useRef(false);
-  const isInitialMount = useRef(true);
 
-  const serializedFilters = JSON.stringify({
-    ...filters,
-    country: selectedCountry,
-  });
+  // Filters come from the server (SSR / searchParams) so page 2+ HTML works with JS off
+  const page = Number(filters?.page || 1);
 
-  const buildParams = (filterValues: any, targetPage: number) => {
-    const params = new URLSearchParams();
+  const seed =
+    Array.isArray(initialProducts) &&
+    initialPagination != null &&
+    Number(initialPagination.page) === page
+      ? { products: initialProducts, pagination: initialPagination }
+      : undefined;
 
-    Object.entries(filterValues).forEach(([key, value]) => {
-      if (!value) return;
+  const { data, isLoading, isFetching } = useProductsListQuery(
+    filters,
+    country,
+    seed,
+  );
 
-      if (Array.isArray(value)) {
-        if (value.length > 0) {
-          params.set(key, value.join(","));
-        }
-      } else {
-        params.set(key, String(value));
-      }
-    });
+  const products = useMemo(
+    () => mapProductCardData(data?.products ?? []),
+    [data?.products],
+  );
 
-    params.set("country", selectedCountry);
-    params.set("page", String(targetPage));
-    return params.toString();
-  };
-
-  const fetchMore = async (fetchPage = page, clearExisting = false) => {
-    if (loading || isFetchingRef.current || (!hasMore && !clearExisting)) {
-      return 0;
-    }
-
-    isFetchingRef.current = true;
-    setLoading(true);
-
-    try {
-      show("Loading Products...");
-
-      const query = buildParams(filters, fetchPage);
-      const res = await fetch(`/api/products?${query}`);
-      const data = await res.json();
-
-      const rawNewProducts = data.data || [];
-
-      if (rawNewProducts.length === 0) {
-        if (clearExisting) {
-          setProducts([]);
-          setVisibleCount(PAGE_SIZE);
-        }
-        setHasMore(false);
-        return 0;
-      }
-
-      const newProducts = mapProductCardData(rawNewProducts);
-
-      setProducts((prev: any) => {
-        const baseItems = clearExisting ? [] : prev;
-        const map = new Map();
-        [...baseItems, ...newProducts].forEach((p) => {
-          if (p && p.id) map.set(p.id.toString(), p);
-        });
-        return Array.from(map.values());
-      });
-
-      if (clearExisting) {
-        setVisibleCount(Math.min(PAGE_SIZE, newProducts.length));
-      } else {
-        setVisibleCount((prev) => prev + newProducts.length);
-      }
-
-      if (newProducts.length < PAGE_SIZE) {
-        setHasMore(false);
-      } else {
-        setHasMore(true);
-        setPage(fetchPage + 1);
-      }
-
-      return newProducts.length;
-    } catch (err) {
-      console.error("Failed fetching paginated product listing items:", err);
-      return 0;
-    } finally {
-      setLoading(false);
-      isFetchingRef.current = false;
-      hide();
-    }
-  };
+  const currentPage = data?.pagination?.page || page;
+  const totalPages = data?.pagination?.totalPages || 1;
 
   useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
+    if (isFetching && products.length > 0) show("Loading Products...");
+    else hide();
+  }, [isFetching, products.length, show, hide]);
 
-    setPage(2);
-    setHasMore(true);
-    fetchMore(1, true);
-  }, [serializedFilters]);
-
-  const atEnd = !hasMore && visibleCount >= products.length;
-  const showButton = products.length > PAGE_SIZE || hasMore;
-
-  const handleToggleProducts = async () => {
-    if (atEnd) {
-      const resetProducts = mapProductCardData(initialProducts);
-      setProducts(resetProducts);
-      setVisibleCount(Math.min(PAGE_SIZE, resetProducts.length));
-      setPage(2);
-      setHasMore(resetProducts.length >= PAGE_SIZE);
-      return;
-    }
-
-    if (visibleCount < products.length) {
-      setVisibleCount((prev) =>
-        Math.min(prev + PAGE_SIZE, products.length),
-      );
-      return;
-    }
-
-    if (hasMore && !loading) {
-      await fetchMore();
-    }
-  };
-
-  const visibleProducts = products.slice(0, visibleCount);
+  if (isLoading && products.length === 0) {
+    return (
+      <div className="text-center py-20 text-gray-500">Loading products...</div>
+    );
+  }
 
   return (
     <>
       <ProductCard
-        products={visibleProducts}
+        products={products}
         disableSlicing={true}
+        initialTaxRules={initialTaxRules}
         gridClassName="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 gap-3.5 sm:gap-4 lg:gap-5 mt-6 sm:mt-8 lg:mt-10"
       />
-
-      {showButton && (
-        <div className="mt-8 mb-10 flex justify-center">
-          <button
-            type="button"
-            onClick={handleToggleProducts}
-            disabled={loading}
-            className="flex cursor-pointer items-center justify-center rounded-lg bg-gradient-to-r from-orange-400 to-orange-500 px-10 py-2.5 font-semibold text-white shadow transition hover:from-amber-600 hover:to-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? (
-              "Loading..."
-            ) : atEnd ? (
-              <>
-                Show Less
-                <ArrowUp className="ml-3 h-4 w-4" />
-              </>
-            ) : (
-              <>
-                Load More
-                <ArrowDown className="ml-3 h-4 w-4" />
-              </>
-            )}
-          </button>
-        </div>
-      )}
+      <ProductPagination currentPage={currentPage} totalPages={totalPages} />
     </>
   );
 }

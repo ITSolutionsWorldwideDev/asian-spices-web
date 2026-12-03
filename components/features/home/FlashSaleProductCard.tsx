@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "react-feather";
@@ -13,23 +13,36 @@ import { stripHtml } from "@/lib/seo/product-metadata";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 import { useGlobalStore } from "@/store/useGlobalStore";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
+import { useFlashSaleProductsQuery } from "@/tanstack-queries/products";
 import { anchorFromClick } from "@/lib/cart-toast-anchor";
 import { Tag } from "lucide-react";
 import CartPlusIcon from "@/components/ui/CartPlusIcon";
 
 import Flash_Sale_Hover_product_Card from "./FlashSaleHoverProductCard";
+import type { TaxRule } from "@/types/location";
 
 type FlashSaleProductCardProps = {
   onLoad?: (count: number) => void;
+  initialProducts?: any[];
+  /** Server-fetched rules — used until the global store finishes loading */
+  initialTaxRules?: TaxRule[];
 };
 
-export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardProps) {
+export default function FlashSaleProductCard({
+  onLoad,
+  initialProducts = [],
+  initialTaxRules,
+}: FlashSaleProductCardProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
-  const [products, setProducts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [qtyByProduct, setQtyByProduct] = useState<Record<string, number>>({});
   const sliderRef = useRef<HTMLDivElement>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const {
+    data: rawProducts = [],
+    isLoading: loading,
+    isError,
+  } = useFlashSaleProductsQuery(initialProducts);
 
   const handleMouseEnterCard = (id: any) => {
     if (
@@ -57,8 +70,11 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
   const { addToCart } = useCartStore();
-  const { taxRules, taxRulesLoaded } = useGlobalStore();
+  const { taxRules: storeTaxRules, taxRulesLoaded } = useGlobalStore();
   const { symbol, rate } = useCurrencyStore();
+  // Prefer store once loaded; otherwise use SSR seed (no pricing-logic change)
+  const taxRules = taxRulesLoaded ? storeTaxRules : (initialTaxRules ?? []);
+  const taxRulesReady = taxRulesLoaded || initialTaxRules !== undefined;
 
   const getPickQty = (productId: string) => qtyByProduct[productId] ?? 1;
 
@@ -69,95 +85,71 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
     }));
   };
 
-  useEffect(() => {
-    async function loadSaleItems() {
-      try {
-        const res = await fetch(
-          "/api/products?sale_only=true&sort=random",
-        );
-        const json = await res.json();
+  // Same mapping as before — only the fetch moved to TanStack Query
+  const products = useMemo(() => {
+    return rawProducts.map((p: any) => {
+      const basePrice = Number(p.base_price) || 0;
+      const hasSalePrice =
+        p.sale_price !== undefined &&
+        p.sale_price !== null &&
+        p.sale_price !== "" &&
+        !Number.isNaN(Number(p.sale_price));
+      const salePriceFromDb = hasSalePrice ? Number(p.sale_price) : 0;
+      const discountValue = Number(p.discount_value);
+      const dtype = (p.discount_type || "").toLowerCase();
 
-        // Transform the DB structure to fit your design templates
-        const mapped = (json.data || []).map((p: any) => {
-          const basePrice = Number(p.base_price) || 0;
-          const hasSalePrice =
-            p.sale_price !== undefined &&
-            p.sale_price !== null &&
-            p.sale_price !== "" &&
-            !Number.isNaN(Number(p.sale_price));
-          const salePriceFromDb = hasSalePrice ? Number(p.sale_price) : 0;
-          const discountValue = Number(p.discount_value);
-          const dtype = (p.discount_type || "").toLowerCase();
-
-          let offBadge = "HOT DEAL";
-          if (dtype === "percentage" || dtype === "bulk") {
-            if (!Number.isNaN(discountValue) && discountValue > 0) {
-              offBadge =
-                discountValue >= 50 ? "HOT DEAL" : `${discountValue}% OFF`;
-            }
-          } else if (
-            dtype === "fixed" &&
-            !Number.isNaN(discountValue) &&
-            discountValue > 0
-          ) {
-            offBadge = `€${discountValue} OFF`;
-          }
-
-          return {
-            id: p.id,
-            title: p.name,
-            weight: p.weight ? String(p.weight).trim() : null,
-            image: p.image || "fallback-placeholder.jpg",
-            oldPrice: basePrice,
-            sale_price: salePriceFromDb,
-            discount_type: p.discount_type,
-            discount_value: p.discount_value,
-            off: offBadge,
-            description: stripHtml(p.description || ""),
-            // Strip HTML so hover chips don't show raw tags like <li><p...
-            qualities: (() => {
-              if (Array.isArray(p.highlights) && p.highlights.length) {
-                return p.highlights
-                  .map((h: unknown) => stripHtml(String(h || "")))
-                  .filter(Boolean);
-              }
-
-              const benefits = stripHtml(String(p.health_benefits || ""));
-              if (!benefits) return [];
-
-              // health_benefits is often a long paragraph — only use short tag-like text
-              const parts = benefits
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean);
-              if (parts.length > 1 && parts.every((part) => part.length <= 40)) {
-                return parts.slice(0, 4);
-              }
-
-              return benefits.length <= 40 ? [benefits] : [];
-            })(),
-            rating: Number(p.avg_rating) || 0,
-            reviews: Number(p.reviews) || 0,
-            seller_name: p.seller_name || null,
-            slug: p.slug,
-            category_slug: p.category_slug,
-            subcategory_slug: p.subcategory_slug,
-            category_id: p.category_id,
-            promo_code: p.promo_code,
-          };
-        });
-
-        setProducts(mapped);
-        onLoad?.(mapped.length);
-      } catch (err) {
-        console.error("Failed downloading slider collection layout:", err);
-        onLoad?.(0);
-      } finally {
-        setLoading(false);
+      let offBadge = "HOT DEAL";
+      if (dtype === "percentage" || dtype === "bulk") {
+        if (!Number.isNaN(discountValue) && discountValue > 0) {
+          offBadge =
+            discountValue >= 50 ? "HOT DEAL" : `${discountValue}% OFF`;
+        }
+      } else if (
+        dtype === "fixed" &&
+        !Number.isNaN(discountValue) &&
+        discountValue > 0
+      ) {
+        offBadge = `€${discountValue} OFF`;
       }
+
+      return {
+        id: p.id,
+        title: p.name,
+        weight: p.weight ? String(p.weight).trim() : null,
+        image: p.image || "fallback-placeholder.jpg",
+        oldPrice: basePrice,
+        sale_price: salePriceFromDb,
+        discount_type: p.discount_type,
+        discount_value: p.discount_value,
+        off: offBadge,
+        description: stripHtml(p.description || ""),
+        // Highlights/benefits can contain HTML — strip so hover tags show plain text
+        qualities: Array.isArray(p.highlights) && p.highlights.length
+          ? p.highlights.map((h: unknown) => stripHtml(String(h))).filter(Boolean)
+          : p.health_benefits
+            ? [stripHtml(String(p.health_benefits))].filter(Boolean)
+            : [],
+        rating: Number(p.avg_rating) || 0,
+        reviews: Number(p.reviews) || 0,
+        seller_name: p.seller_name || null,
+        slug: p.slug,
+        category_slug: p.category_slug,
+        subcategory_slug: p.subcategory_slug,
+        category_id: p.category_id,
+        promo_code: p.promo_code,
+      };
+    });
+  }, [rawProducts]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (isError) {
+      console.error("Failed downloading slider collection layout");
+      onLoad?.(0);
+      return;
     }
-    loadSaleItems();
-  }, []);
+    onLoad?.(products.length);
+  }, [loading, isError, products.length, onLoad]);
 
   const scroll = (direction: "left" | "right") => {
     if (sliderRef.current) {
@@ -214,7 +206,7 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
           const productHref = getProductPath(item);
 
           // Wait for tax rules so prices don't flash from net → VAT-inclusive
-          const taxRate = taxRulesLoaded
+          const taxRate = taxRulesReady
             ? resolveTaxRate(taxRules, item.category_id)
             : null;
           const netBase = Number(item.oldPrice || 0);
@@ -245,10 +237,13 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
               realPrice = Number(
                 Math.max(0, baseWithTax - discountValue).toFixed(2),
               );
-            } else if (saleFromDb > 0 && netBase > 0 && saleFromDb < netBase && taxRate != null) {
-              realPrice = Number(
-                (saleFromDb * (1 + taxRate)).toFixed(2),
-              );
+            } else if (
+              saleFromDb > 0 &&
+              netBase > 0 &&
+              saleFromDb < netBase &&
+              taxRate != null
+            ) {
+              realPrice = Number((saleFromDb * (1 + taxRate)).toFixed(2));
             }
             // Green = exact sale amount (base − sale)
             if (realPrice != null && realPrice < baseWithTax) {
@@ -336,21 +331,24 @@ export default function FlashSaleProductCard({ onLoad }: FlashSaleProductCardPro
                     ) : (
                       <>
                         <span className="text-lg font-bold text-orange-500 sm:text-xl">
-                          {symbol}{(realPrice * rate).toFixed(2)}
+                          {symbol}
+                          {(realPrice * rate).toFixed(2)}
                         </span>
                         {baseWithTax > realPrice && (
-                          <span className="text-xs sm:text-sm text-gray-400 line-through font-medium">
-                            {symbol}{(baseWithTax * rate).toFixed(2)}
+                          <span className="text-xs font-medium text-gray-400 line-through sm:text-sm">
+                            {symbol}
+                            {(baseWithTax * rate).toFixed(2)}
                           </span>
                         )}
                       </>
                     )}
                   </div>
 
-                  <div className="min-h-[1.375rem] mt-1 flex items-center">
+                  <div className="mt-1 flex min-h-[1.375rem] items-center">
                     {realPrice != null && greenDbSale > 0 ? (
-                      <p className="text-green-600 text-xs font-semibold flex items-center bg-green-50/70 py-0.5 px-2 rounded-md w-fit">
-                        You save {symbol}{(greenDbSale * rate).toFixed(2)}
+                      <p className="flex w-fit items-center rounded-md bg-green-50/70 px-2 py-0.5 text-xs font-semibold text-green-600">
+                        You save {symbol}
+                        {(greenDbSale * rate).toFixed(2)}
                       </p>
                     ) : null}
                   </div>

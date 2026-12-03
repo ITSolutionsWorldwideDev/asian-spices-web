@@ -2,8 +2,8 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
 import Stars from "./Stars";
+import { useProductReviewsInfiniteQuery } from "@/tanstack-queries/reviews";
 
 export default function ReviewsSection({
   productId,
@@ -12,56 +12,31 @@ export default function ReviewsSection({
   productId: string;
   refreshKey?: number;
 }) {
-  const [data, setData] = useState<any>(null);
-  const [page, setPage] = useState(1);
+  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useProductReviewsInfiniteQuery(productId, refreshKey);
 
-  const fetchReviews = async () => {
-    const res = await fetch(
-      `/api/products/reviews?productId=${productId}&page=${page}`,
-    );
-    const json = await res.json();
+  if (isPending || !data) return <p>Loading reviews...</p>;
 
-    const safeData = res.ok
-      ? json
-      : { reviews: [], total: 0, average: 0, breakdown: [] };
+  const firstPage = data.pages[0];
+  const reviews = data.pages.flatMap((page) => page.reviews || []);
+  const total = firstPage?.total || 0;
+  const average = firstPage?.average || 0;
+  const breakdown = firstPage?.breakdown || [];
 
-    if (page === 1) {
-      setData(safeData);
-    } else {
-      setData((prev: any) => ({
-        ...safeData,
-        reviews: [...(prev?.reviews || []), ...(safeData.reviews || [])],
-      }));
-    }
-  };
+  const breakdownMap: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 
-  useEffect(() => {
-    setPage(1);
-    setData(null);
-  }, [productId, refreshKey]);
-
-  useEffect(() => {
-    fetchReviews();
-  }, [page, productId, refreshKey]);
-
-  if (!data) return <p>Loading reviews...</p>;
-
-  const breakdownMap: any = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-
-  (data.breakdown || []).forEach((b: any) => {
+  breakdown.forEach((b) => {
     breakdownMap[b.rating] = b.count;
   });
-
-  const reviews = data.reviews || [];
 
   return (
     <section className="max-w-5xl mx-auto px-4 py-10">
       {/* SUMMARY */}
       <div className="flex gap-10 border-b pb-8">
         <div>
-          <h2 className="text-5xl font-semibold">{data.average}</h2>
-          <Stars rating={Math.round(data.average)} />
-          <p className="text-sm text-gray-500">{data.total} reviews</p>
+          <h2 className="text-5xl font-semibold">{average}</h2>
+          <Stars rating={Math.round(Number(average))} />
+          <p className="text-sm text-gray-500">{total} reviews</p>
         </div>
 
         <div className="flex-1 space-y-2">
@@ -72,7 +47,7 @@ export default function ReviewsSection({
                 <div
                   className="h-full bg-orange-500"
                   style={{
-                    width: `${(breakdownMap[star] / data.total) * 100 || 0}%`,
+                    width: `${(breakdownMap[star] / total) * 100 || 0}%`,
                   }}
                 />
               </div>
@@ -88,12 +63,12 @@ export default function ReviewsSection({
           <p className="py-8 text-center text-gray-500">No reviews yet.</p>
         )}
 
-        {reviews.map((r: any) => (
+        {reviews.map((r) => (
           <div key={r.id} className="py-6">
             <p className="font-medium">{r.name}</p>
             <Stars rating={r.rating} />
             <p className="text-sm text-gray-500">
-              {new Date(r.created_at).toDateString()}
+              {r.created_at ? new Date(r.created_at).toDateString() : ""}
             </p>
             <p className="mt-2">{r.comment}</p>
           </div>
@@ -101,13 +76,14 @@ export default function ReviewsSection({
       </div>
 
       {/* LOAD MORE */}
-      {reviews.length < (data.total || 0) && (
+      {hasNextPage && (
         <div className="text-center mt-6">
           <button
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => fetchNextPage()}
+            disabled={isFetchingNextPage}
             className="border px-6 py-2 rounded-lg"
           >
-            Load More
+            {isFetchingNextPage ? "Loading..." : "Load More"}
           </button>
         </div>
       )}

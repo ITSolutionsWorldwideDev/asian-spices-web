@@ -3,7 +3,9 @@
 "use client";
 
 import { useLoaderStore } from "@/store/useLoaderStore";
-import { useState } from "react";
+import { useSubmitReviewMutation } from "@/tanstack-queries/reviews";
+import { CheckCircle2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 interface WriteReviewFormProps {
   productId?: string;
@@ -16,10 +18,12 @@ export default function WriteReviewForm({
   recipeId,
   onSuccess,
 }: WriteReviewFormProps) {
-  const [loading, setLoading] = useState(false);
   const [hover, setHover] = useState(0);
   const [message, setMessage] = useState("");
+  const [submitted, setSubmitted] = useState(false);
   const { show, hide } = useLoaderStore();
+  const submitReview = useSubmitReviewMutation();
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -28,7 +32,13 @@ export default function WriteReviewForm({
     rating: 0,
   });
 
-  // 🔹 handle input change
+  // Clear the delayed success callback if the form unmounts early
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+    };
+  }, []);
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
@@ -37,41 +47,25 @@ export default function WriteReviewForm({
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // 🔹 submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // 🔥 validation
     if (!formData.rating) {
-      setMessage("Please select a rating ⭐");
+      setMessage("Please select a rating");
       return;
     }
 
-    setLoading(true);
     setMessage("");
 
     try {
       show("Adding Reviews...");
 
-      const res = await fetch("/api/products/reviews", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          ...formData,
-          product_id: productId || null,
-          recipe_id: recipeId || null,
-        }),
+      await submitReview.mutateAsync({
+        ...formData,
+        product_id: productId || null,
+        recipe_id: recipeId || null,
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data?.error || "Something went wrong");
-      }
-
-      // ✅ reset form
       setFormData({
         name: "",
         email: "",
@@ -79,34 +73,56 @@ export default function WriteReviewForm({
         rating: 0,
       });
 
-      setMessage("✅ Review submitted (pending approval)");
-
-      // 🔥 trigger parent refresh (optional)
-      onSuccess?.();
-    } catch (err: any) {
+      // Keep the success screen visible briefly before parent closes/switches
+      setSubmitted(true);
+      successTimerRef.current = setTimeout(() => {
+        onSuccess?.();
+      }, 2500);
+    } catch (err: unknown) {
       console.error(err);
-      setMessage("❌ Failed to submit review");
+      setMessage("Failed to submit review. Please try again.");
     } finally {
-      hide(); 
+      hide();
     }
-
-    setLoading(false);
   };
+
+  const loading = submitReview.isPending;
+
+  if (submitted) {
+    return (
+      <div
+        className="notranslate mx-auto max-w-xl rounded-2xl bg-white p-8 text-center shadow-xl"
+        translate="no"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-600">
+          <CheckCircle2 className="h-8 w-8" strokeWidth={2} aria-hidden />
+        </div>
+        <h2 className="text-xl font-bold text-gray-900">
+          Review submitted successfully
+        </h2>
+        <p className="mt-2 text-sm text-gray-500">
+          Thank you for sharing your feedback. It may appear after approval.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div
-      className="notranslate max-w-xl mx-auto p-6 bg-white shadow-xl rounded-2xl"
+      className="notranslate mx-auto max-w-xl rounded-2xl bg-white p-6 shadow-xl"
       translate="no"
     >
-      <h2 className="text-2xl font-bold mb-4 text-center">Leave a Review ⭐</h2>
+      <h2 className="mb-4 text-center text-2xl font-bold">Leave a Review</h2>
 
-      {/* 🔥 MESSAGE */}
       {message && (
-        <div className="mb-4 text-center text-sm text-gray-600">{message}</div>
+        <div className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-600">
+          {message}
+        </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* NAME */}
         <input
           type="text"
           name="name"
@@ -114,10 +130,9 @@ export default function WriteReviewForm({
           value={formData.name}
           onChange={handleChange}
           required
-          className="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+          className="w-full rounded-lg border p-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
         />
 
-        {/* EMAIL */}
         <input
           type="email"
           name="email"
@@ -125,14 +140,13 @@ export default function WriteReviewForm({
           value={formData.email}
           onChange={handleChange}
           required
-          className="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+          className="w-full rounded-lg border p-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
         />
 
-        {/* ⭐ STAR RATING */}
         <div>
           <p className="mb-2 font-medium">Your Rating:</p>
 
-          <div className="flex gap-2 text-3xl cursor-pointer select-none">
+          <div className="flex cursor-pointer select-none gap-2 text-3xl">
             {[1, 2, 3, 4, 5].map((star) => {
               const active = (hover || formData.rating) >= star;
 
@@ -148,7 +162,7 @@ export default function WriteReviewForm({
                   onMouseEnter={() => setHover(star)}
                   onMouseLeave={() => setHover(0)}
                   className={`transition ${
-                    active ? "text-yellow-400 scale-110" : "text-gray-300"
+                    active ? "scale-110 text-yellow-400" : "text-gray-300"
                   }`}
                 >
                   ★
@@ -158,7 +172,6 @@ export default function WriteReviewForm({
           </div>
         </div>
 
-        {/* COMMENT */}
         <textarea
           name="comment"
           placeholder="Write your review..."
@@ -166,14 +179,13 @@ export default function WriteReviewForm({
           onChange={handleChange}
           required
           rows={4}
-          className="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+          className="w-full rounded-lg border p-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
         />
 
-        {/* SUBMIT */}
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition disabled:opacity-50"
+          className="w-full rounded-lg bg-gradient-to-r from-orange-500 to-red-500 py-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
         >
           {loading ? "Submitting..." : "Submit Review"}
         </button>

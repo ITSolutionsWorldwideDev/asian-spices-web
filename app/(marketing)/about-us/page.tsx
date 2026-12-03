@@ -1,6 +1,5 @@
 import React from "react";
 import type { Metadata } from "next";
-import Footer from "@/components/layout/Footer";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -137,10 +136,6 @@ const AboutUs = () => {
       <WhyChoose />
       <StoryBanner />
       <ReadyToCook />
-
-      <div className="[&>footer]:mt-0">
-        <Footer />
-      </div>
     </div>
   );
 };

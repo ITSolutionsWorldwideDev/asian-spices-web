@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CloudUpload, Play, ArrowRight, Upload } from "lucide-react";
 import RecipeThumbnail from "@/components/features/recipes/RecipeThumbnail";
 import { extractYoutubeData } from "@/core/utils";
+import { useHomeRecipesQuery } from "@/tanstack-queries/recipes";
+import type { RecipeListItem } from "@/types/recipes";
 
 type Reel = {
   slug: string;
@@ -28,60 +30,39 @@ function formatViews(count?: number | null) {
   return `${n} views`;
 }
 
-export default function RecipeUploadDiscover() {
-  const [reels, setReels] = useState<Reel[]>([]);
+function mapRecipeToReel(r: RecipeListItem): Reel {
+  return {
+    slug: r.slug,
+    title: r.title,
+    image: r.thumbnail_url || null,
+    // Prefer YouTube views from server enrichment; fall back to DB total_views
+    viewsLabel:
+      formatViews(r.youtube_views) || formatViews(r.total_views),
+    handle: r.category_slug ? `@${r.category_slug}` : "@asian-spices",
+    videoId: r.youtube_url
+      ? extractYoutubeData(r.youtube_url)?.videoId || null
+      : null,
+    duration: r.youtube_duration || "",
+  };
+}
+
+// Stable fallback so `data ?? EMPTY` does not create a new [] every render
+const EMPTY_RECIPES: RecipeListItem[] = [];
+
+export default function RecipeUploadDiscover({
+  initialRecipes = [],
+}: {
+  initialRecipes?: RecipeListItem[];
+}) {
+  const { data, isError } = useHomeRecipesQuery(initialRecipes);
+  const recipeItems = data ?? EMPTY_RECIPES;
   const [playingSlug, setPlayingSlug] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    fetch("/api/recipes?limit=3")
-      .then((res) => res.json())
-      .then(async (json) => {
-        if (cancelled) return;
-        const items = json.items || [];
-        const mapped: Reel[] = items.slice(0, 3).map((r: any) => ({
-          slug: r.slug,
-          title: r.title,
-          image: r.thumbnail_url || null,
-          viewsLabel: formatViews(r.total_views),
-          handle: r.category_slug ? `@${r.category_slug}` : "@asian-spices",
-          videoId: r.youtube_url
-            ? extractYoutubeData(r.youtube_url)?.videoId || null
-            : null,
-          duration: "",
-        }));
-
-        setReels(mapped);
-
-        const withStats = await Promise.all(
-          mapped.map(async (reel) => {
-            if (!reel.videoId) return reel;
-            try {
-              const res = await fetch(
-                `/api/youtube/stats?id=${encodeURIComponent(reel.videoId)}`,
-              );
-              const stats = await res.json();
-              return {
-                ...reel,
-                duration: stats.duration || "",
-                viewsLabel:
-                  formatViews(stats.views) || reel.viewsLabel,
-              };
-            } catch {
-              return reel;
-            }
-          }),
-        );
-
-        if (!cancelled) setReels(withStats);
-      })
-      .catch((err) => console.error("Failed to load recipes:", err));
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Duration/views already come from the server with the recipe list
+  const displayReels = useMemo(
+    () => (isError ? [] : recipeItems.slice(0, 3).map(mapRecipeToReel)),
+    [recipeItems, isError],
+  );
 
   return (
     <section className="w-full min-w-0 max-w-full pb-0 pt-8 sm:pt-10 md:pt-12">
@@ -142,14 +123,14 @@ export default function RecipeUploadDiscover() {
             className="mt-5 flex min-w-0 gap-3 overflow-x-auto pb-1 scrollbar-hide sm:mt-6 md:grid md:grid-cols-3 md:overflow-visible md:pb-0"
             style={{ scrollbarWidth: "none" }}
           >
-            {reels.length === 0
+            {displayReels.length === 0
               ? Array.from({ length: 3 }).map((_, i) => (
                 <div
                   key={i}
                   className="aspect-[3/5] w-[46%] min-w-[150px] shrink-0 animate-pulse rounded-2xl bg-stone-200 sm:w-[160px] md:w-auto md:min-w-0"
                 />
               ))
-              : reels.map((reel) => {
+              : displayReels.map((reel) => {
                 const isPlaying = playingSlug === reel.slug && !!reel.videoId;
 
                 return (

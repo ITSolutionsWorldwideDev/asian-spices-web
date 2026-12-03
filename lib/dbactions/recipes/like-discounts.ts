@@ -1,5 +1,5 @@
 import { runQuery } from "@/core/db";
-import { getRecipeFavoriteCount, isRecipeFavorited } from "@/lib/dbactions/recipeStats";
+import { getRecipeFavoriteCount, isRecipeFavorited } from "./stats";
 
 export type RecipeLikeDiscount = {
   id: string;

@@ -17,10 +17,14 @@ export interface WishlistItem {
 
 export interface WishlistState {
   items: WishlistItem[];
-  addToWishlist: (item: WishlistItem, isLoggedIn: boolean) => Promise<void>;
-  removeFromWishlist: (id: string, isLoggedIn: boolean) => Promise<void>;
-  toggleWishlist: (item: WishlistItem, isLoggedIn: boolean) => Promise<void>;
+  /** Local-only add (server sync via TanStack actions) */
+  addToWishlist: (item: WishlistItem) => Promise<void>;
+  /** Local-only remove */
+  removeFromWishlist: (id: string) => Promise<void>;
+  /** Local-only toggle */
+  toggleWishlist: (item: WishlistItem) => Promise<void>;
   isInWishlist: (id: string) => boolean;
   setWishlist: (items: WishlistItem[]) => void;
-  clearWishlist: (isLoggedIn: boolean) => Promise<void>;
+  /** Local-only clear */
+  clearWishlist: () => Promise<void>;
 }

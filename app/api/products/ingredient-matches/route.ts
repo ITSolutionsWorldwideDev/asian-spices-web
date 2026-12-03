@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getProductsMatchingIngredientNames } from "@/lib/dbactions/ingredientProducts";
+import { getProductsMatchingIngredientNames } from "@/lib/dbactions/recipes";
 
 export async function POST(req: Request) {
   try {

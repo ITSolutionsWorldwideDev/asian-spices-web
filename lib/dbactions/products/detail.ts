@@ -24,7 +24,7 @@ export const getProductBySlug = async (
   ).includes(slug);
   const cacheKey = getMostlyViewdProductsCacheKey(slug, countryCode);
 
-  if (shouldCache) {
+  if (shouldCache && redis) {
     try {
       const cached = await redis.get(cacheKey);
       if (cached !== null && cached !== undefined) {
@@ -176,7 +176,7 @@ export const getProductBySlug = async (
     highlights: row.highlights || [], // Safely fall back if column doesn't exist
   };
 
-  if (shouldCache) {
+  if (shouldCache && redis) {
     try {
       await redis.set(cacheKey, product, {
         ex: REDIS_TTL.GET_MOSTLY_VIEWD_PRODUCTS,

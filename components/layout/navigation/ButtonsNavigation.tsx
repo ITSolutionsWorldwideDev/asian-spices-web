@@ -16,13 +16,13 @@ const ButtonsNavigation = () => {
         signOut({ callbackUrl: "/" });
   };
 
-  if (status === "loading") {
-    return <div className="h-9 w-20 shrink-0" aria-hidden />;
-  }
+  // While session is loading (and when JS is off), show Login so the button
+  // is always in the HTML — otherwise SSR only renders an empty spacer.
+  const showLogin = status === "loading" || !session;
 
   return (
     <div className="notranslate shrink-0" translate="no">
-            {!session ? (
+      {showLogin ? (
         <Link
           href="/login"
           className="flex max-w-[6.5rem] items-center gap-1.5 rounded-full border-2 border-orange-500 px-3 py-1.5 text-sm font-semibold text-gray-800 transition hover:bg-orange-50"

@@ -2,7 +2,6 @@
 
 import React from "react";
 import TabSwitching from "./TabSwitching";
-import Footer from "@/components/layout/Footer";
 
 const PartnerRegistration = () => {
   return (
@@ -10,7 +9,6 @@ const PartnerRegistration = () => {
       <div className="mb-4">
         <TabSwitching />
       </div>
-      <Footer />
     </div>
   );
 };

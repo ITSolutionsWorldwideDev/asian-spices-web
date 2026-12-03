@@ -2,6 +2,28 @@
 
 Next.js (App Router, TypeScript) customer-facing storefront for Asian Spices — checkout, cart, and order/payment flows.
 
+
+## Coding style (IMPORTANT: always follow)
+
+Write simple, easy-to-read code. A beginner should be able to understand it.
+
+
+### General rules
+
+- Add a short comment above any logic that is not obvious. Write comments in simple English.
+
+
+### Follow the project, do not invent
+- Put files in the correct folder (see Structure below).
+- Do not install new libraries without asking me first.
+
+### TypeScript
+- Put shared types in `types/`.
+
+
+### After you write code
+- If something is risky (payments, auth, database), tell me before changing it.
+
 ## Structure
 - `app/` — Next.js App Router organized into route groups (`(auth)`, `(account)`, `(shop)`, `(marketing)`, `(legal)`) and API routes (`app/api/`), including payment webhooks: `app/api/paypal/capture/route.ts`, `app/api/paynl/confirm/route.ts`
 - `components/` — layered component architecture:

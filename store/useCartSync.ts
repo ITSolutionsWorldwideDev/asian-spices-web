@@ -6,15 +6,13 @@ import { useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 
 import { useCartStore } from "@/store/useCartStore";
-import { useWishlistStore } from "@/store/useWishlistStore";
 import { useGlobalStore } from "@/store/useGlobalStore";
 
 export const useCartSync = () => {
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   const { selectedCountry } = useGlobalStore();
 
   const { setCart, refreshGuestPrices } = useCartStore();
-  const { items: wishlist, clearWishlist, setWishlist } = useWishlistStore();
 
   const hasSynced = useRef(false);
   /** Skip the first guest price refresh so localStorage gross prices are kept on reload */

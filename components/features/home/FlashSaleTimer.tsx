@@ -23,51 +23,63 @@ const splitDiff = (diff: number): TimeLeft => ({
   seconds: Math.floor((diff / 1000) % 60),
 });
 
+function getTimeLeft(
+  startDate?: string,
+  endDate?: string,
+  cycleDays?: number,
+): { timeLeft: TimeLeft; isTimeUp: boolean } {
+  const now = Date.now();
+  const cycleMs = cycleDays ? cycleDays * 24 * 60 * 60 * 1000 : 0;
+
+  // Rolling window: restarts automatically, so days never grow past cycleDays
+  if (cycleMs > 0) {
+    const anchor = startDate ? new Date(startDate).getTime() : 0;
+    const elapsed = now - anchor;
+    const remaining = cycleMs - (((elapsed % cycleMs) + cycleMs) % cycleMs);
+    return { timeLeft: splitDiff(remaining), isTimeUp: false };
+  }
+
+  const start = startDate ? new Date(startDate).getTime() : now;
+  if (now < start) return { timeLeft: splitDiff(start - now), isTimeUp: false };
+
+  const end = endDate ? new Date(endDate).getTime() : now;
+  const diff = end - now;
+
+  if (diff <= 0) {
+    return {
+      timeLeft: { days: 0, hours: 0, minutes: 0, seconds: 0 },
+      isTimeUp: true,
+    };
+  }
+
+  return { timeLeft: splitDiff(diff), isTimeUp: false };
+}
+
+const EMPTY_TIME: TimeLeft = { days: 0, hours: 0, minutes: 0, seconds: 0 };
+
 export const FlashSaleTimer: React.FC<FlashSaleTimerProps> = ({
   startDate,
   endDate,
   cycleDays,
 }) => {
-  const [timeLeft, setTimeLeft] = useState<TimeLeft>({
-    days: 0,
-    hours: 0,
-    minutes: 0,
-    seconds: 0,
-  });
+  // Stable zeros on server + first client paint so hydration matches.
+  // Real countdown starts in useEffect after mount (Date.now differs across SSR/client).
+  const [timeLeft, setTimeLeft] = useState<TimeLeft>(EMPTY_TIME);
   const [isTimeUp, setIsTimeUp] = useState(false);
+  const [hasMounted, setHasMounted] = useState(false);
 
   const formatTime = (time: number) => (time < 10 ? `0${time}` : String(time));
 
   useEffect(() => {
-    const cycleMs = cycleDays ? cycleDays * 24 * 60 * 60 * 1000 : 0;
-
-    const calculateTimeLeft = (): TimeLeft => {
-      const now = Date.now();
-
-      // Rolling window: restarts automatically, so days never grow past cycleDays
-      if (cycleMs > 0) {
-        const anchor = startDate ? new Date(startDate).getTime() : 0;
-        const elapsed = now - anchor;
-        const remaining = cycleMs - (((elapsed % cycleMs) + cycleMs) % cycleMs);
-        return splitDiff(remaining);
-      }
-
-      const start = startDate ? new Date(startDate).getTime() : now;
-      if (now < start) return splitDiff(start - now);
-
-      const end = endDate ? new Date(endDate).getTime() : now;
-      const diff = end - now;
-
-      if (diff <= 0) {
-        setIsTimeUp(true);
-        return { days: 0, hours: 0, minutes: 0, seconds: 0 };
-      }
-
-      return splitDiff(diff);
+    const tick = () => {
+      const next = getTimeLeft(startDate, endDate, cycleDays);
+      setTimeLeft(next.timeLeft);
+      setIsTimeUp(next.isTimeUp);
     };
 
-    setTimeLeft(calculateTimeLeft());
-    const timer = setInterval(() => setTimeLeft(calculateTimeLeft()), 1000);
+    tick();
+    setHasMounted(true);
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [startDate, endDate, cycleDays]);
 
@@ -82,7 +94,13 @@ export const FlashSaleTimer: React.FC<FlashSaleTimerProps> = ({
   const units = ["DAYS", "HOURS", "MINUTES", "SECONDS"] as const;
 
   return (
-    <div className="flex items-center justify-center gap-1 sm:gap-1.5 md:gap-2">
+    // Hide until mounted so users don't briefly see 00:00:00:00
+    <div
+      className={`flex items-center justify-center gap-1 sm:gap-1.5 md:gap-2 ${
+        hasMounted ? "opacity-100" : "opacity-0"
+      }`}
+      aria-hidden={!hasMounted}
+    >
       {units.map((label, idx) => {
         const value =
           label === "DAYS"

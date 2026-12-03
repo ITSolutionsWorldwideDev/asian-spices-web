@@ -1,7 +1,10 @@
 // app/api/products/route.ts
 
 import { NextRequest, NextResponse } from "next/server";
-import { getFlashSaleProducts, getProducts } from "@/lib/dbactions/products";
+import {
+  getFlashSaleProducts,
+  getProductsListing,
+} from "@/lib/dbactions/products";
 
 const cleanArray = (arr: string[] = []) =>
   arr.filter((v) => v && v !== "" && v !== "null" && v !== "undefined");
@@ -23,6 +26,8 @@ export async function GET(req: NextRequest) {
 
   const saleOnly = searchParams.get("sale_only") === "true";
   const countryCode = searchParams.get("country") || "NL";
+  const page = Number(searchParams.get("page") || "1");
+  const limit = Number(searchParams.get("limit") || "20");
 
   const filters = {
     category,
@@ -33,27 +38,40 @@ export async function GET(req: NextRequest) {
     rate: searchParams.get("rate") || "1",
     search: searchParams.get("search"),
     sort: searchParams.get("sort") || "newest",
-    page: Number(searchParams.get("page") || "1"),
+    page,
     saleOnly,
-    limit: Number(searchParams.get("limit") || "20"),
+    limit,
     countryCode,
     showUnavailable: true,
   };
 
   try {
     // Home Flash Sale: all sale products, Redis cache-aside (no limit)
-    const products = saleOnly
-      ? await getFlashSaleProducts(countryCode)
-      : await getProducts(filters);
+    if (saleOnly) {
+      const products = await getFlashSaleProducts(countryCode);
+      return NextResponse.json({ data: products });
+    }
+
+    const { products, pagination } = await getProductsListing(filters);
 
     return NextResponse.json({
       data: products,
+      pagination,
     });
   } catch (error) {
     console.error("API ERROR:", error);
 
     return NextResponse.json(
-      { data: [], error: "Something went wrong" },
+      {
+        data: [],
+        pagination: {
+          total: 0,
+          page,
+          pageSize: limit,
+          totalPages: 1,
+        },
+        error: "Something went wrong",
+      },
       { status: 500 },
     );
   }

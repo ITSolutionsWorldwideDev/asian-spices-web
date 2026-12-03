@@ -2,22 +2,12 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { User } from "lucide-react";
+import { useHomeReviewsQuery } from "@/tanstack-queries/reviews";
+import type { ReviewItem } from "@/types/reviews";
 
-interface Testimonial {
-  id?: string | number;
-  guest_name?: string;
-  name?: string; // Fallback mapping match
-  rating: number;
-  stars?: number; // Fallback mapping match
-  comment: string;
-  text?: string; // Fallback mapping match
-  role?: string;
-  image?: string;
-}
-
-const DEFAULT_REVIEWS: Testimonial[] = [
+const DEFAULT_REVIEWS: ReviewItem[] = [
   {
     id: "1",
     guest_name: "Aarav Sharma",
@@ -54,37 +44,23 @@ const DEFAULT_REVIEWS: Testimonial[] = [
 
 interface ReviewsCardProps {
   productId?: string;
+  initialReviews?: ReviewItem[];
 }
 
-const ReviewsCard: React.FC<ReviewsCardProps> = ({ productId = "all" }) => {
-  const [reviews, setReviews] = useState<Testimonial[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+const ReviewsCard: React.FC<ReviewsCardProps> = ({
+  productId = "all",
+  initialReviews,
+}) => {
+  const { data, isPending, isError } = useHomeReviewsQuery(
+    productId,
+    initialReviews,
+  );
 
-  useEffect(() => {
-    const fetchReviews = async () => {
-      try {
-        setLoading(true);
-        const res = await fetch(`/api/products/reviews?productId=${productId}`);
+  const reviews =
+    isError || !data || data.length === 0 ? DEFAULT_REVIEWS : data;
 
-        if (!res.ok) {
-          setReviews(DEFAULT_REVIEWS);
-          return;
-        }
-
-        const data = await res.json().catch(() => null);
-        const fetchedReviews = Array.isArray(data) ? data : data?.reviews || [];
-        setReviews(fetchedReviews.length > 0 ? fetchedReviews : DEFAULT_REVIEWS);
-      } catch {
-        setReviews(DEFAULT_REVIEWS);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchReviews();
-  }, [productId]);
-
-  if (loading) {
+  // Skip loader when Home already SSR-fetched (even if the list is empty)
+  if (isPending && initialReviews === undefined) {
     return (
       <div className="flex justify-center items-center h-48 text-gray-500 font-medium">
         Loading fresh community reviews...

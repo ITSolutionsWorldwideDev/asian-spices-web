@@ -4,7 +4,6 @@ import { getServerSession } from "next-auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireAuth, webAuthOptions } from "@/core/auth";
-import Footer from "@/components/layout/Footer";
 import Image from "next/image";
 
 import AccountSidebar from "@/components/features/account/AccountSidebar";
@@ -55,7 +54,6 @@ export default async function AccountLayout({
           </div>
         </div>
       </div>
-      <Footer />
     </div>
   );
 }

@@ -1,12 +1,14 @@
 // apps/web/components/layout/home/Home.tsx
 
-import React, { Suspense } from "react";
+import React from "react";
 import Image from "next/image";
 import Header from "./Header";
 // import AnnouncementBar from "./AnnouncementBar";
 // import Collections from "./Collections";
 import FlashSale from "./FlashSale";
 import ExploreTheCollection from "./ExploreTheCollection";
+import { getHomePageData } from "@/lib/dbactions/home";
+import { getTaxRules } from "@/lib/dbactions/tax-rules";
 // import Premium_Spice_Collection from "./PremiumSpiceCollection";
 // import Smart_Appliances from "./SmartAppliances";
 import Story from "./Story";
@@ -15,7 +17,6 @@ import RecipeUploadDiscover from "./RecipeUploadDiscover";
 import WhyChooseUs from "./WhyChooseUs";
 import HomeFaqs from "./HomeFaqs";
 import Reviews from "@/components/features/reviews/Reviews";
-import Footer from "@/components/layout/Footer";
 import RegisterOnAppModal from "@/components/ui/RegisterOnAppModal";
 import DeferredMount from "@/components/ui/DeferredMount";
 // import HeadingDescription from "@/components/ui/HeadingDescription";
@@ -29,7 +30,21 @@ function SectionSkeleton({ className = "h-64" }: { className?: string }) {
   );
 }
 
-export default function Homei() {
+export default async function Homei() {
+  // One Redis key for home sections; tax rules stay separate (not part of that bundle)
+  const [home, initialTaxRules] = await Promise.all([
+    getHomePageData("NL"),
+    getTaxRules("NL"),
+  ]);
+
+  const {
+    flashSaleProducts,
+    categories: initialCategories,
+    exploreProducts,
+    recipes: homeRecipes,
+    reviews: homeReviews,
+  } = home;
+
   return (
     <div className="bg-white">
       {/* Hero + nav paint first — nothing DB-related above the fold */}
@@ -53,9 +68,16 @@ export default function Homei() {
                 heading="Explore Our Collection"
                 description="Discover authentic recipes from across Asia, each category carefully curated for quality and flavor."
               /> */}
-              <FlashSale />
-              <ExploreTheCollection />
-              <RecipeUploadDiscover />
+              <FlashSale
+                initialProducts={flashSaleProducts}
+                initialTaxRules={initialTaxRules}
+              />
+              <ExploreTheCollection
+                initialCategories={initialCategories}
+                initialProducts={exploreProducts}
+                initialTaxRules={initialTaxRules}
+              />
+              <RecipeUploadDiscover initialRecipes={homeRecipes} />
             </div>
           </div>
 
@@ -79,9 +101,8 @@ export default function Homei() {
             <Smart_Appliances />
           </DeferredMount> */}
 
-          <DeferredMount rootMargin="200px" fallback={<SectionSkeleton />}>
-            <Story />
-          </DeferredMount>
+          {/* Render directly so this section is in the HTML with JS off */}
+          <Story />
 
           {/* <Suspense fallback={<SectionSkeleton className="h-96" />}>
             <Spicy_Story />
@@ -91,16 +112,10 @@ export default function Homei() {
 
           {/* <HomeFaqs /> */}
 
-          <DeferredMount
-            rootMargin="300px"
-            fallback={<SectionSkeleton className="h-48" />}
-          >
-            <Reviews />
-          </DeferredMount>
+          {/* Render directly so reviews are in the HTML with JS off */}
+          <Reviews initialReviews={homeReviews} />
         </div>
       </div>
-
-      <Footer />
 
       {/* Modal after first paint — idle so empty sentinel still mounts */}
       <DeferredMount strategy="idle" idleTimeoutMs={3000} fallback={null}>

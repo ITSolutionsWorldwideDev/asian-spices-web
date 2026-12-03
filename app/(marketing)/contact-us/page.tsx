@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import ContactDetails from "@/components/features/contact/ContactDetails";
 import HeroSection from "@/components/features/contact/HeroSection";
-import Footer from "@/components/layout/Footer";
 import Image from "next/image";
 import faqsData from "@/data/faqsData.json";
 import { getFaqPageJsonLd, type FaqItem } from "@/lib/seo/schema";
@@ -57,7 +56,6 @@ const ContactUs = () => {
       </section>
 
       <HeroSection />
-      <Footer />
     </div>
   );
 };

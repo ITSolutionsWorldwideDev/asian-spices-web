@@ -2,45 +2,31 @@
 
 import { create } from "zustand";
 
-interface CategoryState {
+type CategoryFilterState = {
+  // Which home tab is selected ("all" or a category slug)
+  selectedSlug: string;
+  setSelectedSlug: (slug: string) => void;
+
+  // Which subcategory checkboxes are selected (ids)
   selectedCategories: string[];
-  data: string[];
-  loading: boolean;
-  toggleCategory: ( categoryid: string) => void;
+  setSelectedCategories: (ids: string[]) => void;
+  toggleCategory: (categoryId: string) => void;
   clearCategories: () => void;
-  fetchCategories: (slug: string) => Promise<void>;
-}
+};
 
-export const useCategoryFilterStore = create<CategoryState>((set) => ({
+export const useCategoryFilterStore = create<CategoryFilterState>((set) => ({
+  selectedSlug: "all",
+  setSelectedSlug: (slug) => set({ selectedSlug: slug }),
+
   selectedCategories: [],
-  data: [],
-  loading: false,
+  setSelectedCategories: (ids) => set({ selectedCategories: ids }),
 
-  toggleCategory: (categoryid: string) =>
+  toggleCategory: (categoryId) =>
     set((state) => ({
-      selectedCategories: state.selectedCategories.includes(categoryid)
-        ? state.selectedCategories.filter((c) => c !== categoryid)
-        : [...state.selectedCategories, categoryid],
+      selectedCategories: state.selectedCategories.includes(categoryId)
+        ? state.selectedCategories.filter((id) => id !== categoryId)
+        : [...state.selectedCategories, categoryId],
     })),
 
   clearCategories: () => set({ selectedCategories: [] }),
-
-  fetchCategories: async (slug: string) => {
-    if (!slug) return;
-
-    set({ loading: true });
-
-    try {
-      const res = await fetch(`/api/category/${slug}`);
-      const json = await res.json();
-
-      set({
-        data: json.subcategories,
-        loading: false,
-      });
-    } catch (error) {
-      console.error("Failed to fetch categories:", error);
-      set({ loading: false });
-    }
-  },
 }));

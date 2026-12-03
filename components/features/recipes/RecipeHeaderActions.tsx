@@ -1,8 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { Heart, Share, Star } from "lucide-react";
+import {
+  RecipeFavoriteAuthError,
+  useRecipeFavoriteQuery,
+  useToggleRecipeFavoriteMutation,
+} from "@/tanstack-queries/recipes";
 
 type RecipeHeaderActionsProps = {
   recipeId: string;
@@ -23,40 +27,31 @@ export default function RecipeHeaderActions({
   isFavorited = false,
 }: RecipeHeaderActionsProps) {
   const router = useRouter();
-  const [saved, setSaved] = useState(isFavorited);
-  const [likes, setLikes] = useState(favoriteCount);
-  const [saving, setSaving] = useState(false);
+
+  // Seeded from SSR props — same count / saved flag as before
+  const { data: favorite } = useRecipeFavoriteQuery(recipeId, {
+    initialData: { count: favoriteCount, saved: isFavorited },
+  });
+  const toggleFavorite = useToggleRecipeFavoriteMutation(recipeId);
+
+  const saved = Boolean(favorite?.saved);
+  const likes = Number(favorite?.count || 0);
+  const saving = toggleFavorite.isPending;
 
   async function handleFavorite() {
+    // Same guard as before: only like once from this button
     if (saving || saved) return;
 
-    setSaving(true);
-
     try {
-      const res = await fetch("/api/recipes/favorites", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipeId }),
-      });
-
-      const data = await res.json();
-
-      if (res.status === 401) {
+      await toggleFavorite.mutateAsync();
+      // Refresh SSR sections that also show the like count (e.g. about)
+      router.refresh();
+    } catch (error) {
+      if (error instanceof RecipeFavoriteAuthError) {
         router.push("/login");
         return;
       }
-
-      if (!res.ok) {
-        throw new Error(data?.error || "Failed to save favorite");
-      }
-
-      setSaved(Boolean(data.saved));
-      setLikes(Number(data.count || 0));
-      router.refresh();
-    } catch (error) {
       console.error(error);
-    } finally {
-      setSaving(false);
     }
   }
 

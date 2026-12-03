@@ -3,8 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { pool } from "@/core/db";
-import { redis } from "@/lib/redis/client";
-import { homeRecipesCacheKey, REDIS_TTL } from "@/lib/redis/keys";
+import { getHomeRecipes } from "@/lib/dbactions/recipes";
 
 export async function GET(req: NextRequest) {
   try {
@@ -27,7 +26,7 @@ export async function GET(req: NextRequest) {
 
     const offset = (page - 1) * limit;
 
-    // Home recipes carousel only: /api/recipes?limit=3
+    // Home recipes carousel only: /api/recipes?limit=3 — Redis inside getHomeRecipes
     const isHomeRecipes =
       limit === 3 &&
       page === 1 &&
@@ -37,14 +36,17 @@ export async function GET(req: NextRequest) {
       featured !== "true";
 
     if (isHomeRecipes) {
-      try {
-        const cached = await redis.get(homeRecipesCacheKey());
-        if (cached !== null && cached !== undefined) {
-          return NextResponse.json(cached);
-        }
-      } catch (error) {
-        console.error("Redis get home:recipes failed, falling back to DB:", error);
-      }
+      const items = await getHomeRecipes(3);
+      return NextResponse.json({
+        success: true,
+        items,
+        pagination: {
+          page: 1,
+          limit: 3,
+          total: items.length,
+          totalPages: 1,
+        },
+      });
     }
 
     /*
@@ -202,16 +204,6 @@ export async function GET(req: NextRequest) {
         totalPages: Math.ceil(total / limit),
       },
     };
-
-    if (isHomeRecipes) {
-      try {
-        await redis.set(homeRecipesCacheKey(), payload, {
-          ex: REDIS_TTL.HOME_RECIPES,
-        });
-      } catch (error) {
-        console.error("Redis set home:recipes failed:", error);
-      }
-    }
 
     return NextResponse.json(payload);
   } catch (error: any) {

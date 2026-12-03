@@ -21,30 +21,37 @@ import ProductImageGallery from "./detail/ProductImageGallery";
 import { Product } from "@/types/product";
 import { useCartStore } from "@/store/useCartStore";
 import { useSession } from "next-auth/react";
-import { useWishlistStore } from "@/store/useWishlistStore";
+import { useWishlistActions } from "@/tanstack-queries/wishlist";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
 import { useGlobalStore } from "@/store/useGlobalStore";
 import Link from "next/link";
 import { anchorFromClick } from "@/lib/cart-toast-anchor";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 import { toGa4Item, trackViewItem } from "@/lib/seo/ecommerce";
+import type { TaxRule } from "@/types/location";
 
 export default function ProductDesc({
   product,
   category,
+  initialTaxRules,
 }: {
   product: Product;
   category: string;
+  /** SSR tax rules so prices show with JS off (same as ProductCard) */
+  initialTaxRules?: TaxRule[];
 }) {
   const router = useRouter();
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
   const { symbol, rate } = useCurrencyStore();
-  const { taxRules, taxRulesLoaded } = useGlobalStore();
-  const { toggleWishlist, isInWishlist } = useWishlistStore();
+  const { taxRules: storeTaxRules, taxRulesLoaded } = useGlobalStore();
+  const { toggleWishlist, isInWishlist } = useWishlistActions();
   const { addToCart } = useCartStore();
 
-  const taxRate = taxRulesLoaded
+  // Prefer live store after JS loads; fall back to SSR seed for JS-off / first HTML
+  const taxRules = taxRulesLoaded ? storeTaxRules : (initialTaxRules ?? []);
+  const taxRulesReady = taxRulesLoaded || initialTaxRules !== undefined;
+  const taxRate = taxRulesReady
     ? resolveTaxRate(taxRules, product.category_id)
     : null;
 
@@ -405,21 +412,23 @@ export default function ProductDesc({
             </div>
           )}
 
-          {/* Availability */}
-          <div
-            className={`rounded-lg px-3.5 py-2.5 text-xs sm:text-sm font-semibold ${
-              stockCount > 0
-                ? "bg-green-50 text-green-700"
-                : "bg-red-50 text-red-700"
-            }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              <Check size={16} />
-              {stockCount > 0
-                ? "In Stock - Ships Within 24 hours"
-                : "Out of stock"}
-            </span>
-          </div>
+          {/* Stock only when a country price exists — otherwise Pricing Unavailable is enough */}
+          {isPriceAvailable && (
+            <div
+              className={`rounded-lg px-3.5 py-2.5 text-xs sm:text-sm font-semibold ${
+                stockCount > 0
+                  ? "bg-green-50 text-green-700"
+                  : "bg-red-50 text-red-700"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Check size={16} />
+                {stockCount > 0
+                  ? "In Stock - Ships Within 24 hours"
+                  : "Out of stock"}
+              </span>
+            </div>
+          )}
 
           {/* Qty picker + cart icon (+ wishlist) */}
           {isPriceAvailable && (
@@ -480,18 +489,15 @@ export default function ProductDesc({
                 <button
                   type="button"
                   onClick={() =>
-                    toggleWishlist(
-                      {
-                        id: product.id,
-                        name: product.name,
-                        image: images[0],
-                        base_price: isPriceAvailable ? currentPrice : 0,
-                        slug: product.slug,
-                        category_slug: product.category_slug,
-                        subcategory_slug: product.subcategory_slug,
-                      },
-                      isLoggedIn,
-                    )
+                    toggleWishlist({
+                      id: product.id,
+                      name: product.name,
+                      image: images[0],
+                      base_price: isPriceAvailable ? currentPrice : 0,
+                      slug: product.slug,
+                      category_slug: product.category_slug,
+                      subcategory_slug: product.subcategory_slug,
+                    })
                   }
                   className={`inline-flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer shadow-sm ${
                     isInWishlist(product.id)

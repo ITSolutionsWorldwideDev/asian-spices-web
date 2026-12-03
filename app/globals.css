@@ -289,4 +289,88 @@ input[type="search"]::-ms-reveal {
   height: 0 !important;
 }
 
+/* No-JS Shop by Category: same left/right mega menu, radio switches panels */
+.no-js-shop-menu .no-js-shop-radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.no-js-shop-menu [data-shop-panel] {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+}
+
+.no-js-shop-menu .no-js-shop-label {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  color: #57534e;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.no-js-shop-menu .no-js-shop-label:hover {
+  background: rgb(255 255 255 / 0.8);
+  color: #1c1917;
+}
+
+.no-js-shop-menu .no-js-shop-label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+  flex: 1;
+}
+
+.no-js-shop-menu .no-js-shop-label-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+  color: #d6d3d1;
+}
+
+/* Header banner autoplay when JS is off (same 4s pace as the JS interval) */
+@media (scripting: none) {
+  @keyframes banner-fade {
+    0%,
+    30% {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    33.34%,
+    100% {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  .banner-fade-0 {
+    animation: banner-fade 12s infinite;
+  }
+  .banner-fade-1 {
+    animation: banner-fade 12s 4s infinite;
+  }
+  .banner-fade-2 {
+    animation: banner-fade 12s 8s infinite;
+  }
+}
+
 

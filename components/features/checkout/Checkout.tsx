@@ -58,7 +58,8 @@ export default function Checkout() {
   const { cart, clearCart } = useCartStore();
   const { rate, selectedCurrency } = useCurrencyStore();
 
-  const { taxRules, taxRulesLoaded, selectedCountry, setSelectedCountry, fetchInitialData } =
+  // Countries + tax rules load via GlobalDataProvider (TanStack)
+  const { taxRules, taxRulesLoaded, selectedCountry, setSelectedCountry } =
     useGlobalStore();
 
   const [addresses, setAddresses] = useState<any[]>([]);
@@ -102,27 +103,6 @@ export default function Checkout() {
       setFormData((prev) => ({ ...prev, country: selectedCountry }));
     }
   }, [selectedCountry]);
-
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-
-  const beginCheckoutTracked = useRef(false);
-  useEffect(() => {
-    if (beginCheckoutTracked.current || cart.length === 0) return;
-    beginCheckoutTracked.current = true;
-    trackBeginCheckout(
-      cart.map((item) =>
-        toGa4Item({
-          id: item.id,
-          name: item.title,
-          category: item.category_slug,
-          price: Number(item.base_price) || 0,
-          quantity: item.quantity,
-        }),
-      ),
-    );
-  }, [cart]);
 
   useEffect(() => {
     const cancelAbandonedCheckoutOrder = async () => {

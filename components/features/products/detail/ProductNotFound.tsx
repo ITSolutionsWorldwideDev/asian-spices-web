@@ -4,7 +4,6 @@
 
 import Link from "next/link";
 import { SearchX } from "lucide-react";
-import Footer from "@/components/layout/Footer";
 
 export default function ProductNotFound() {
   return (
@@ -49,7 +48,6 @@ export default function ProductNotFound() {
         {/* Optional: spacing consistency */}
         <div className="mt-auto" />
       </div>
-      <Footer />
     </div>
   );
 }

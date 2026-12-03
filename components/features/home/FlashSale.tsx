@@ -4,12 +4,22 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import FlashSaleProductCard from "./FlashSaleProductCard";
 import { FlashSaleTimer } from "./FlashSaleTimer";
+import type { TaxRule } from "@/types/location";
 
-export default function FlashSale() {
-  const [visible, setVisible] = useState<boolean | null>(null);
+export default function FlashSale({
+  initialProducts = [],
+  initialTaxRules,
+}: {
+  initialProducts?: any[];
+  /** SSR tax rules (same as /api/tax-rules) so prices render without client fetch */
+  initialTaxRules?: TaxRule[];
+}) {
+  // When SSR already has products, show immediately (works with JS off too)
+  const [visible, setVisible] = useState<boolean | null>(
+    initialProducts.length > 0 ? true : null,
+  );
 
   if (visible === false) return null;
 
@@ -62,7 +72,11 @@ export default function FlashSale() {
 
       {/* Products Alignment Fix */}
       <div className="relative z-10 w-full min-w-0">
-        <FlashSaleProductCard onLoad={(count) => setVisible(count > 0)} />
+        <FlashSaleProductCard
+          initialProducts={initialProducts}
+          initialTaxRules={initialTaxRules}
+          onLoad={(count) => setVisible(count > 0)}
+        />
       </div>
     </section>
   );
