@@ -272,7 +272,8 @@ export async function sendOrderConfirmationEmail(orderId: string, customClient?:
       order.subtotal !== null && order.subtotal !== undefined
         ? Number(order.subtotal)
         : Math.max(0, totalAmountNum - shippingAmountNum);
-    const rewardPoints = Math.floor(totalAmountNum);
+    // 1 point per €10 spent; whole points only (e.g. €25 → 2 points)
+    const rewardPoints = Math.floor(totalAmountNum / 10);
 
     const deliveryDateStr = formatDutchDeliveryDate(
       order.created_at,
