@@ -1,3 +1,5 @@
+import { trackMetaAddToCart } from "@/lib/seo/metaPixel";
+
 /** GA4 ecommerce events via GTM dataLayer (EUR — matches checkout/order totals). */
 
 export type Ga4Item = {
@@ -76,6 +78,15 @@ export function trackAddToCart(item: Ga4Item, currency = DEFAULT_CURRENCY) {
     currency,
     value: itemsValue([item]),
     items: [item],
+  });
+
+  // Same moment as GA4 — Meta Pixel AddToCart for every cart add path
+  trackMetaAddToCart({
+    id: item.item_id,
+    name: item.item_name,
+    price: item.price,
+    quantity: item.quantity,
+    currency,
   });
 }
 
