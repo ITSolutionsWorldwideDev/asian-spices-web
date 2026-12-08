@@ -12,7 +12,9 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { product_id, delta } = await req.json();
+  const body = await req.json();
+  const { product_id, delta } = body;
+  const countryCode = String(body.country || "NL").trim().toUpperCase() || "NL";
 
   if (!product_id || !delta) {
     return NextResponse.json(
@@ -39,6 +41,34 @@ export async function PATCH(req: Request) {
     }
 
     const cartId = cartRes.rows[0].id;
+
+    // Block +1 when cart already at stock
+    const deltaNum = Number(delta);
+    if (deltaNum > 0) {
+      const stockRes = await client.query(
+        `SELECT COALESCE(SUM(spc.quantity), 0)::int AS stock
+         FROM store_product_catalog spc
+         INNER JOIN store_settings ss ON ss.store_id = spc.store_id
+         WHERE spc.product_id = $1
+           AND ss.country_code = $2
+           AND spc.status = 1`,
+        [product_id, countryCode],
+      );
+      const stock = Number(stockRes.rows[0]?.stock || 0);
+      const qtyRes = await client.query(
+        `SELECT quantity FROM store_cart_items
+         WHERE cart_id = $1 AND product_id = $2
+         LIMIT 1`,
+        [cartId, product_id],
+      );
+      const currentQty = Number(qtyRes.rows[0]?.quantity || 0);
+      if (currentQty + deltaNum > stock) {
+        return NextResponse.json(
+          { error: "Not enough stock", stock, quantity: currentQty },
+          { status: 400 },
+        );
+      }
+    }
 
     // 🔥 Update quantity safely
     const updateRes = await client.query(

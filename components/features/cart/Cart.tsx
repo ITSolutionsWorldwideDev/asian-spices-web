@@ -250,11 +250,16 @@ export default function Cart() {
                       <input
                         type="number"
                         min={1}
+                        step={1}
+                        inputMode="numeric"
                         aria-label={`Quantity of ${item.title}`}
-                        value={cleanQuantity}
+                        value={Math.floor(cleanQuantity) || 1}
                         onChange={(e) => {
-                          const value = Number(e.target.value);
-                          if (isNaN(value)) return;
+                          // Integers only — ignore empty/decimal mid-typing that can't parse cleanly
+                          const raw = e.target.value;
+                          if (raw === "" || raw.includes(".") || raw.includes(",")) return;
+                          const value = Math.floor(Number(raw));
+                          if (!Number.isFinite(value) || value < 1) return;
                           setQty(item.id, value, isLoggedIn);
                         }}
                         className="w-14 text-center outline-none font-semibold text-sm"

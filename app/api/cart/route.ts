@@ -5,6 +5,24 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { webAuthOptions } from "@/core/auth";
 
+/** Country catalog stock for one product (same source as product pages) */
+async function getAvailableStock(
+  client: any,
+  productId: string,
+  countryCode: string,
+) {
+  const res = await client.query(
+    `SELECT COALESCE(SUM(spc.quantity), 0)::int AS stock
+     FROM store_product_catalog spc
+     INNER JOIN store_settings ss ON ss.store_id = spc.store_id
+     WHERE spc.product_id = $1
+       AND ss.country_code = $2
+       AND spc.status = 1`,
+    [productId, countryCode],
+  );
+  return Number(res.rows[0]?.stock || 0);
+}
+
 // ✅ GET CART
 export async function GET(req: Request) {
   const session = await getServerSession(webAuthOptions);
@@ -12,6 +30,9 @@ export async function GET(req: Request) {
   if (!session?.user?.id) {
     return NextResponse.json([], { status: 200 });
   }
+
+  const countryCode =
+    new URL(req.url).searchParams.get("country")?.trim().toUpperCase() || "NL";
 
   const client = await pool.connect();
 
@@ -45,7 +66,8 @@ export async function GET(req: Request) {
           p.promo_code,
           c.slug AS category_slug,
           sc.slug AS subcategory_slug,
-          img.file_url AS image 
+          img.file_url AS image,
+          COALESCE(stock.stock, 0)::int AS stock
         FROM store_cart_items sci
         INNER JOIN store_products p ON p.id = sci.product_id
         LEFT JOIN store_categories c ON c.id = p.category_id
@@ -58,9 +80,16 @@ export async function GET(req: Request) {
           LEFT JOIN media md ON md.media_id = pi.url::int
           ORDER BY pi.product_id, pi.is_primary DESC, pi.id ASC
         ) img ON img.product_id = p.id
+        LEFT JOIN (
+          SELECT spc.product_id, SUM(spc.quantity)::int AS stock
+          FROM store_product_catalog spc
+          INNER JOIN store_settings ss ON ss.store_id = spc.store_id
+          WHERE ss.country_code = $2 AND spc.status = 1
+          GROUP BY spc.product_id
+        ) stock ON stock.product_id = p.id
         WHERE sci.cart_id = $1
       `,
-      [cartRes.rows[0].id],
+      [cartRes.rows[0].id, countryCode],
     );
 
     return NextResponse.json(items.rows);
@@ -78,7 +107,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { product_id, quantity, price } = await req.json();
+  const body = await req.json();
+  const { product_id, quantity, price } = body;
+  const countryCode = String(body.country || "NL").trim().toUpperCase() || "NL";
 
   const cartPrice = Number(price);
   if (!product_id || !cartPrice || cartPrice <= 0) {
@@ -111,13 +142,32 @@ export async function POST(req: Request) {
       cartId = cartRes.rows[0].id;
     }
 
+    // Cap add so cart never goes above available stock
+    const stock = await getAvailableStock(client, product_id, countryCode);
+    const existingQtyRes = await client.query(
+      `SELECT quantity FROM store_cart_items
+       WHERE cart_id = $1 AND product_id = $2
+       LIMIT 1`,
+      [cartId, product_id],
+    );
+    const currentQty = Number(existingQtyRes.rows[0]?.quantity || 0);
+    const room = Math.max(0, stock - currentQty);
+    const addQty = Math.min(Math.max(1, Math.floor(Number(quantity) || 1)), room);
+
+    if (addQty < 1) {
+      return NextResponse.json(
+        { error: "Not enough stock", stock },
+        { status: 400 },
+      );
+    }
+
     const result = await client.query(
       `INSERT INTO store_cart_items (cart_id, product_id, quantity, price)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (cart_id, product_id)
        DO UPDATE SET quantity = store_cart_items.quantity + EXCLUDED.quantity
        RETURNING *`,
-      [cartId, product_id, quantity, cartPrice],
+      [cartId, product_id, addQty, cartPrice],
     );
 
     return NextResponse.json(result.rows[0]);

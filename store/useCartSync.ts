@@ -38,6 +38,7 @@ export const useCartSync = () => {
               category_id: item.category_id ? String(item.category_id) : "",
               category_slug: item.category_slug || "",
               subcategory_slug: item.subcategory_slug || "",
+              stock: Number(item.stock || 0),
             }));
             setCart(formattedCart);
           }
@@ -90,6 +91,7 @@ export const useCartSync = () => {
             category_id: item.category_id ? String(item.category_id) : "",
             category_slug: item.category_slug || "",
             subcategory_slug: item.subcategory_slug || "",
+            stock: Number(item.stock || 0),
           }));
 
           // const localCart = useCartStore.getState().cart;

@@ -21,6 +21,17 @@ import CartPlusIcon from "@/components/ui/CartPlusIcon";
 import Flash_Sale_Hover_product_Card from "./FlashSaleHoverProductCard";
 import type { TaxRule } from "@/types/location";
 
+// Real local image — used when a sale product has no media linked in the DB
+const FALLBACK_IMAGE =
+  "/assets/home/premium_collection/8a94a27bd306859ae9b600c037a4132590040eeb.jpg";
+
+/** Build a usable image URL for flash-sale cards (absolute, root-relative, or hot_sale file). */
+function resolveFlashSaleImage(image?: string | null) {
+  if (!image) return FALLBACK_IMAGE;
+  if (image.startsWith("http") || image.startsWith("/")) return image;
+  return `/assets/home/hot_sale/${image}`;
+}
+
 type FlashSaleProductCardProps = {
   onLoad?: (count: number) => void;
   initialProducts?: any[];
@@ -81,7 +92,8 @@ export default function FlashSaleProductCard({
   const setPickQty = (productId: string, qty: number) => {
     setQtyByProduct((prev) => ({
       ...prev,
-      [productId]: Math.max(1, qty),
+      // Whole numbers only
+      [productId]: Math.max(1, Math.floor(Number(qty)) || 1),
     }));
   };
 
@@ -116,7 +128,7 @@ export default function FlashSaleProductCard({
         id: p.id,
         title: p.name,
         weight: p.weight ? String(p.weight).trim() : null,
-        image: p.image || "fallback-placeholder.jpg",
+        image: resolveFlashSaleImage(p.image),
         oldPrice: basePrice,
         sale_price: salePriceFromDb,
         discount_type: p.discount_type,
@@ -297,11 +309,7 @@ export default function FlashSaleProductCard({
                 >
                   <div className="relative block h-48 w-full overflow-hidden rounded-xl bg-gray-50 sm:h-52">
                     <Image
-                      src={
-                        item.image.startsWith("http") || item.image.startsWith("/")
-                          ? item.image
-                          : `/assets/home/hot_sale/${item.image}`
-                      }
+                      src={resolveFlashSaleImage(item.image)}
                       alt={item.weight ? `${item.title} ${item.weight}` : item.title}
                       fill
                       sizes="(max-width: 640px) 280px, 300px"
@@ -372,11 +380,15 @@ export default function FlashSaleProductCard({
                   <input
                     type="number"
                     min={1}
+                    step={1}
+                    inputMode="numeric"
                     aria-label={`Quantity of ${item.title}`}
                     value={pickQty}
                     onChange={(e) => {
-                      const value = Number(e.target.value);
-                      if (isNaN(value) || value < 1) return;
+                      const raw = e.target.value;
+                      if (raw === "" || raw.includes(".") || raw.includes(",")) return;
+                      const value = Math.floor(Number(raw));
+                      if (!Number.isFinite(value) || value < 1) return;
                       setPickQty(String(item.id), value);
                     }}
                     className="h-full w-8 sm:w-9 shrink-0 border-x border-gray-200 bg-white text-center text-sm font-semibold text-stone-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -410,6 +422,9 @@ export default function FlashSaleProductCard({
                         subcategory_slug: item.subcategory_slug,
                         category_id: item.category_id,
                         promo_code: item.promo_code,
+                        stock: Number(
+                          (item as any).total_available_stock || 0,
+                        ),
                       },
                       isLoggedIn,
                       {

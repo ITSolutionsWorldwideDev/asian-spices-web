@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Star,
   Check,
@@ -40,7 +40,7 @@ export default function ProductDesc({
   const isLoggedIn = !!session?.user;
   const { symbol, rate } = useCurrencyStore();
   const { taxRules: storeTaxRules, taxRulesLoaded } = useGlobalStore();
-  const { addToCart } = useCartStore();
+  const { cart, addToCart } = useCartStore();
 
   // Prefer live store after JS loads; fall back to SSR seed for JS-off / first HTML
   const taxRules = taxRulesLoaded ? storeTaxRules : (initialTaxRules ?? []);
@@ -176,6 +176,18 @@ export default function ProductDesc({
   const stockCount = Number((product as any)?.total_available_stock || 0);
   const productSku = String((product as any)?.sku || "").trim();
 
+  // How many more units can still be added for this product
+  const cartQty =
+    cart.find((i) => i.id.toString() === product.id.toString())?.quantity || 0;
+  const maxCanAdd = Math.max(0, stockCount - cartQty);
+
+  // If cart filled up, keep the qty picker within what is left
+  useEffect(() => {
+    if (maxCanAdd > 0 && pendingQty > maxCanAdd) {
+      setPendingQty(maxCanAdd);
+    }
+  }, [maxCanAdd, pendingQty]);
+
   // Subtitle from origin only (Phase 1 — no new DB fields)
   const subtitle = product.country_of_origin
     ? `From ${product.country_of_origin}`
@@ -195,7 +207,8 @@ export default function ProductDesc({
 
   const addConfiguredQuantity = (e: React.MouseEvent<HTMLElement>) => {
     if (!priceReady) return;
-    const quantityToAdd = Math.max(1, pendingQty);
+    if (maxCanAdd < 1) return;
+    const quantityToAdd = Math.min(Math.max(1, pendingQty), maxCanAdd);
     addToCart(
       {
         id: product.id,
@@ -210,6 +223,7 @@ export default function ProductDesc({
         subcategory_slug: product.subcategory_slug,
         category_id: product.category_id,
         promo_code: product.promo_code,
+        stock: stockCount,
       },
       isLoggedIn,
       {
@@ -402,20 +416,33 @@ export default function ProductDesc({
                     <input
                       type="number"
                       min={1}
+                      max={Math.max(1, maxCanAdd)}
+                      step={1}
+                      inputMode="numeric"
                       aria-label={`Quantity of ${product.name}`}
                       value={pendingQty}
                       onChange={(e) => {
-                        const value = Number(e.target.value);
-                        if (isNaN(value) || value < 1) return;
-                        setPendingQty(value);
+                        const raw = e.target.value;
+                        if (raw === "" || raw.includes(".") || raw.includes(",")) return;
+                        const value = Math.floor(Number(raw));
+                        if (!Number.isFinite(value) || value < 1) return;
+                        // Keep typed qty within remaining stock
+                        setPendingQty(
+                          maxCanAdd > 0 ? Math.min(value, maxCanAdd) : 1,
+                        );
                       }}
                       className="h-full w-12 shrink-0 border-x border-gray-300 bg-white text-center text-sm font-semibold text-stone-900 outline-none [appearance:textfield] sm:w-14 sm:text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
                     <button
                       type="button"
                       aria-label={`Increase quantity of ${product.name}`}
-                      onClick={() => setPendingQty((prev) => prev + 1)}
-                      className="flex h-full w-11 shrink-0 cursor-pointer select-none items-center justify-center text-lg font-medium text-stone-700 transition hover:bg-gray-200 active:bg-gray-300 sm:w-12"
+                      onClick={() =>
+                        setPendingQty((prev) =>
+                          maxCanAdd > 0 ? Math.min(prev + 1, maxCanAdd) : prev,
+                        )
+                      }
+                      disabled={maxCanAdd < 1 || pendingQty >= maxCanAdd}
+                      className="flex h-full w-11 shrink-0 cursor-pointer select-none items-center justify-center text-lg font-medium text-stone-700 transition hover:bg-gray-200 active:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 sm:w-12"
                     >
                       +
                     </button>
@@ -425,7 +452,7 @@ export default function ProductDesc({
                     type="button"
                     aria-label={`Add ${pendingQty} ${product.name} to cart`}
                     onClick={addConfiguredQuantity}
-                    disabled={!priceReady}
+                    disabled={!priceReady || maxCanAdd < 1}
                     className="inline-flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#F18A00] px-4 text-sm font-bold text-white transition hover:bg-[#e07d00] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:h-[52px] sm:text-base"
                   >
                     <ShoppingCart className="h-5 w-5 shrink-0" />

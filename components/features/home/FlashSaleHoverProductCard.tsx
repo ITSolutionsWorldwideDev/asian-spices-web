@@ -64,9 +64,12 @@ const Flash_Sale_Hover_product_Card: React.FC<HoverCardProps> = ({ item }) => {
         <div className="w-24 h-24 relative shrink-0 border border-gray-100 rounded-lg overflow-hidden bg-gray-50">
           <img
             src={
-              item.image.startsWith("http") || item.image.startsWith("/")
-                ? item.image
-                : `/assets/home/hot_sale/${item.image}`
+              // Same rules as the main flash-sale card — never point at a missing file
+              !item.image
+                ? "/assets/home/premium_collection/8a94a27bd306859ae9b600c037a4132590040eeb.jpg"
+                : item.image.startsWith("http") || item.image.startsWith("/")
+                  ? item.image
+                  : `/assets/home/hot_sale/${item.image}`
             }
             alt={item.weight ? `${item.title} ${item.weight}` : item.title}
             className="w-full h-full object-contain"

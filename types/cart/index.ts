@@ -18,6 +18,9 @@ export interface CartItem {
   discount_type?: string;
   discount_value?: number;
   promo_code?: string;
+
+  /** Max units allowed for this product (from catalog stock) */
+  stock?: number;
 }
 
 export type CartToastVariant = "added" | "increased";
