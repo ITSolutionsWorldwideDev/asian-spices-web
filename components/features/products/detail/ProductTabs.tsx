@@ -41,7 +41,7 @@ export default function ProductTabs({ product }: ProductTabsProps) {
   const origin = product?.country_of_origin || "N/A";
 
   return (
-    <div className="container mx-auto px-4 py-6 sm:p-6 bg-gray-50 mt-6 sm:mt-8 rounded-2xl sm:rounded-3xl">
+    <div className="container mx-auto mt-6 rounded-2xl bg-gray-50 px-4 py-6 sm:mt-8 sm:rounded-3xl sm:p-6">
       {/* Tabs */}
       <div className="flex bg-gray-100/90 rounded-full p-1 gap-1 w-full max-w-full min-w-0 overflow-x-auto scrollbar-hide sm:overflow-visible">
         {tabs.map((tab) => (

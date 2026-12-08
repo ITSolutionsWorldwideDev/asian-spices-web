@@ -21,32 +21,34 @@ function normalizeDatabaseUrl(url: string | undefined): string | undefined {
   );
 }
 
-export const pool =
-  globalThis.varGlobalPool ??
-  new Pool({
-    // connectionString: process.env.DATABASE_URL2,
+// `next build` prerenders pages in several worker processes. Each worker
+// loads this file and opens its own pool. The direct Prisma Postgres host
+// allows about 45 connections. A max of 10 per worker fills those slots,
+// and prerender then fails with "remaining connection slots are reserved
+// for roles with the SUPERUSER attribute".
+const isProductionBuild = process.env.NEXT_PHASE === "phase-production-build";
+
+function createPool(): Pool {
+  const nextPool = new Pool({
     connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL2),
-    // 🟢 OPTIMIZED: Scaled settings tailored to prevent pool exhaustion
-    max: 10,
+    // One connection per build worker. At runtime, keep a small pool so
+    // several server processes can share the same database.
+    max: isProductionBuild ? 1 : 5,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 20000,
   });
 
-// pool.on("connect", () => {
-//   console.log("New DB connection");
-// });
+  // A dropped idle connection emits an error. Without a listener, Node can crash.
+  nextPool.on("error", (error) => {
+    console.error("[Database Pool Error]", error);
+  });
 
-// pool.on("acquire", () => {
-//   console.log("Acquire");
-// });
+  return nextPool;
+}
 
-// pool.on("remove", () => {
-//   console.log("Remove");
-// });
+export const pool = globalThis.varGlobalPool ?? createPool();
 
-// if (process.env.NODE_ENV !== "production") {
-  globalThis.varGlobalPool = pool;
-// }
+globalThis.varGlobalPool = pool;
 
 /**
  * Executes a type-safe raw PostgreSQL query using the connection pool

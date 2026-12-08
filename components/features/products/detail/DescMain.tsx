@@ -38,15 +38,15 @@ export default function ProductDescrption({
   const displayCategory = displayProduct?.category_name || category;
 
   return (
-    <div className="bg-gray-50">
+    <div className="bg-white">
       <ProductDesc
         product={displayProduct}
         category={displayCategory}
         initialTaxRules={initialTaxRules}
       />
 
-      <div className="container mx-auto mt-6 sm:mt-10 px-4 py-4 sm:p-5">
-        <h2 className="text-black font-bold text-lg sm:text-xl mb-4 sm:mb-5">
+      <div className="container mx-auto mt-6 px-4 py-4 sm:mt-10 sm:p-5">
+        <h2 className="mb-4 text-lg font-bold text-black sm:mb-5 sm:text-xl">
           You May Also Like
         </h2>
         <RelatedProductsSlider products={displayRelated} />

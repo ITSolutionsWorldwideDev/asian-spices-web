@@ -1,11 +1,31 @@
 // apps/web/types/product.ts
 
+/** One extra info block on the product page (store_products.info_sections) */
+export interface ProductInfoBlock {
+  title: string;
+  description: string;
+  /** Optional links for rows like "Goes well with" */
+  links?: { label: string; href?: string }[] | null;
+}
+
+/** One row of the nutrition table (store_products.nutrition) */
+export interface ProductNutritionRow {
+  label: string;
+  value: string;
+  indented?: boolean;
+}
+
 export interface Product {
   id: string;
 
   name: string;
   slug: string;
   description?: string;
+  health_benefits?: string | null;
+
+  /** Always an array on the detail page (empty when the DB has nothing / bad data) */
+  info_sections?: ProductInfoBlock[];
+  nutrition?: ProductNutritionRow[];
 
   base_price: number;
   min_offered_price?: number;

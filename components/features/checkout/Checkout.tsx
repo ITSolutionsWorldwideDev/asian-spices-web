@@ -11,6 +11,7 @@ import OrderSummary from "./OrderSummary";
 import ContactForm from "./ContactForm";
 import ShippingForm from "./ShippingForm";
 import PaymentForm from "./PaymentForm";
+import HelpAndShippingBanners from "@/components/ui/HelpAndShippingBanners";
 
 import { checkoutSchema } from "@/lib/validation/checkout";
 import { useLoaderStore } from "@/store/useLoaderStore";
@@ -607,6 +608,11 @@ export default function Checkout() {
             promoDiscount={discountConverted}
             onPromoApplied={setAppliedPromo}
           />
+        </div>
+
+        {/* Help + shipping/returns banners (same as product page) */}
+        <div className="mt-8 sm:mt-10">
+          <HelpAndShippingBanners />
         </div>
       </div>
     </div>
