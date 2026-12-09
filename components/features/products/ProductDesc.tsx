@@ -282,6 +282,7 @@ export default function ProductDesc({
           <div className="space-y-1">
             <h1 className="text-[1.65rem] font-bold leading-tight text-[#1A1A1A] sm:text-3xl lg:text-[2.125rem]">
               {product.name}
+              {product.weight ? ` ${product.weight}` : ""}
             </h1>
             {subtitle ? (
               <p className="text-sm text-[#6B7280] sm:text-[0.95rem]">

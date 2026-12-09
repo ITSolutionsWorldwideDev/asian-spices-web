@@ -13,6 +13,7 @@ const PAYMENT_BADGES = [
     width: 48,
     height: 28,
   },
+  { src: "/assets/payment/visa.svg", alt: "Visa", width: 48, height: 28 },
 ] as const;
 
 export default function HelpAndShippingBanners() {
