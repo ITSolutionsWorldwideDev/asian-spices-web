@@ -158,19 +158,19 @@ export default function ProductInfoSection({
         ))}
       </div>
 
-      {/* Right — Voedingswaarde table from DB */}
-      <div className="min-w-0 lg:pt-1">
-        <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
-          <div className="border-b border-[#E5E7EB] px-5 py-4 sm:px-6">
-            <h3 className="text-lg font-bold text-black">Nutritional value</h3>
-            <p className="mt-0.5 text-sm text-[#6B7280]">
-              {weightLabel
-                ? `Nutritional value per ${weightLabel}`
-                : "Nutritional value"}
-            </p>
-          </div>
+      {/* Right — nutrition table; hide whole block when there are no rows */}
+      {nutritionRows.length > 0 ? (
+        <div className="min-w-0 lg:pt-1">
+          <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
+            <div className="border-b border-[#E5E7EB] px-5 py-4 sm:px-6">
+              <h3 className="text-lg font-bold text-black">Nutritional value</h3>
+              <p className="mt-0.5 text-sm text-[#6B7280]">
+                {weightLabel
+                  ? `Nutritional value per ${weightLabel}`
+                  : "Nutritional value"}
+              </p>
+            </div>
 
-          {nutritionRows.length > 0 ? (
             <div>
               {nutritionRows.map((row, index) => (
                 <div
@@ -192,13 +192,9 @@ export default function ProductInfoSection({
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="px-5 py-8 text-center text-sm text-[#9CA3AF] sm:px-6">
-              —
-            </div>
-          )}
+          </div>
         </div>
-      </div>
+      ) : null}
     </section>
   );
 }
