@@ -1,5 +1,6 @@
 import { pool } from "@/core/db";
 import { toCleanImageUrl } from "@/lib/media/toCleanImageUrl";
+import { parseInfoSections, parseNutrition } from "@/lib/catalog/productContent";
 import { redis } from "@/lib/redis/client";
 import {
   getMostlyViewdProductsCacheKey,
@@ -52,6 +53,18 @@ export const getProductBySlug = async (
       p.promo_code,
       p.description,
       p.health_benefits,
+      -- to_jsonb(row) -> 'col' gives NULL instead of an error when the column
+      -- is not migrated yet (dev and production use separate databases)
+      (
+        SELECT to_jsonb(sp) -> 'info_sections'
+        FROM store_products sp
+        WHERE sp.id = p.id
+      ) AS info_sections,
+      (
+        SELECT to_jsonb(sp) -> 'nutrition'
+        FROM store_products sp
+        WHERE sp.id = p.id
+      ) AS nutrition,
       COALESCE(
         NULLIF(TRIM(p.country_of_origin), ''),
         origin_country.country_name
@@ -174,6 +187,8 @@ export const getProductBySlug = async (
       url: img?.url ? toCleanImageUrl(img.url) : img?.url,
     })),
     highlights: row.highlights || [], // Safely fall back if column doesn't exist
+    info_sections: parseInfoSections(row.info_sections),
+    nutrition: parseNutrition(row.nutrition),
   };
 
   if (shouldCache && redis) {

@@ -78,6 +78,7 @@ async function fetchSubcategoriesFromDb(category: string, filters: any = {}) {
       OR EXISTS (
         SELECT 1 FROM store_brands sb
         WHERE sb.brand_id = p.brand_id
+          AND sb.status = true
           AND sb.name ILIKE '%' || $${index} || '%'
       )
     )`;
@@ -97,10 +98,12 @@ async function fetchSubcategoriesFromDb(category: string, filters: any = {}) {
     FROM store_subcategories sc
     INNER JOIN store_categories c 
       ON sc.category_id = c.id
+     AND c.status = 1
     LEFT JOIN store_products p 
       ON p.subcategory_id = sc.id 
       AND ${productConditions}
     WHERE ${categoryFilter}
+      AND sc.status = 1
     GROUP BY sc.id, sc.name, sc.slug, c.slug
     ORDER BY sc.name;
   `;
@@ -245,6 +248,7 @@ async function fetchBrandsFromDb(category: string, filters: any = {}) {
       OR EXISTS (
         SELECT 1 FROM store_brands sb
         WHERE sb.brand_id = p.brand_id
+          AND sb.status = true
           AND sb.name ILIKE '%' || $${index} || '%'
       )
     )`;
@@ -265,8 +269,10 @@ async function fetchBrandsFromDb(category: string, filters: any = {}) {
 
     INNER JOIN store_categories c
       ON c.id = p.category_id
+     AND c.status = 1
 
     WHERE ${categoryFilter}
+      AND b.status = true
 
     GROUP BY
       b.brand_id,

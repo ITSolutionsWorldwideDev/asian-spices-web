@@ -21,22 +21,54 @@ export const useCartStore = create<CartState>()(
         const normalizeId = (id: string | number) =>
           id.toString().toLowerCase().trim();
 
-        const addQty = Math.max(1, Number(options?.quantity) || 1);
+        // Whole numbers only — no decimal quantities in the cart
+        let addQty = Math.max(1, Math.floor(Number(options?.quantity) || 1));
         const targetId = normalizeId(item.id);
         const existing = get().cart.find((i) => normalizeId(i.id) === targetId);
+
+        // Cap by stock when we know it (do not add more than available)
+        const stockRaw = Number(item.stock ?? existing?.stock);
+        const hasStock = Number.isFinite(stockRaw) && stockRaw >= 0;
+        const stock = hasStock ? stockRaw : undefined;
+        const currentQty = existing?.quantity ?? 0;
+
+        if (hasStock) {
+          const room = Math.max(0, stockRaw - currentQty);
+          if (room <= 0) {
+            if (options?.showToast !== false) {
+              useToastStore.getState().show({
+                variant: "increased",
+                title: "Stock limit reached",
+                subtitle: `Only ${stockRaw} available`,
+                anchor: options?.anchor,
+              });
+            }
+            return;
+          }
+          addQty = Math.min(addQty, room);
+        }
 
         let updatedCart;
 
         if (existing) {
           updatedCart = get().cart.map((i) =>
             normalizeId(i.id) === targetId
-              ? { ...i, quantity: i.quantity + addQty }
+              ? {
+                  ...i,
+                  quantity: i.quantity + addQty,
+                  ...(stock !== undefined ? { stock } : {}),
+                }
               : i,
           );
         } else {
           updatedCart = [
             ...get().cart,
-            { ...item, id: targetId, quantity: addQty },
+            {
+              ...item,
+              id: targetId,
+              quantity: addQty,
+              ...(stock !== undefined ? { stock } : {}),
+            },
           ];
         }
 
@@ -96,6 +128,7 @@ export const useCartStore = create<CartState>()(
               product_id: item.id,
               price: item.base_price,
               quantity: addQty,
+              country: currentGlobalState.selectedCountry || "NL",
               exchange_rate: currentCurrencyState.rate || 1.0,
               tax_rate: stampedItem?.tax_rate || 0.0,
               tax_amount: stampedItem?.tax_amount || 0.0,
@@ -153,7 +186,21 @@ export const useCartStore = create<CartState>()(
       increaseQty: async (id, isLoggedIn, options) => {
         const targetId = id.toString();
         const item = get().cart.find((i) => i.id.toString() === targetId);
-        const newQty = (item?.quantity ?? 0) + 1;
+        if (!item) return;
+
+        // Do not go above available stock when we know it
+        const stock = Number(item.stock);
+        if (Number.isFinite(stock) && stock >= 0 && item.quantity >= stock) {
+          useToastStore.getState().show({
+            variant: "increased",
+            title: "Stock limit reached",
+            subtitle: `Only ${stock} available`,
+            anchor: options?.anchor,
+          });
+          return;
+        }
+
+        const newQty = item.quantity + 1;
 
         set({
           cart: get().cart.map((i) =>
@@ -178,6 +225,7 @@ export const useCartStore = create<CartState>()(
             body: JSON.stringify({
               product_id: id,
               delta: 1,
+              country: useGlobalStore.getState().selectedCountry || "NL",
             }),
           });
         } catch (err) {
@@ -221,9 +269,16 @@ export const useCartStore = create<CartState>()(
       },
 
       setQty: async (id, quantity, isLoggedIn) => {
-        const qty = Math.max(1, quantity);
+        // Whole numbers only — round down so 2.7 becomes 2, never keep decimals
+        let qty = Math.max(1, Math.floor(Number(quantity)) || 1);
 
         const targetId = id.toString();
+        const item = get().cart.find((i) => i.id.toString() === targetId);
+        const stock = Number(item?.stock);
+        // Cap typed quantity to stock when known
+        if (Number.isFinite(stock) && stock >= 0) {
+          qty = Math.min(qty, Math.max(1, stock));
+        }
 
         set({
           cart: get().cart.map((i) =>
@@ -242,6 +297,7 @@ export const useCartStore = create<CartState>()(
             body: JSON.stringify({
               product_id: id,
               quantity: qty,
+              country: useGlobalStore.getState().selectedCountry || "NL",
             }),
           });
         } catch (err) {

@@ -2,26 +2,22 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState ,useRef} from "react";
 import {
   Star,
   Check,
-  Heart,
   AlertCircle,
-  Clock3,
   ShoppingCart,
-  Zap,
 } from "lucide-react";
-import CartPlusIcon from "@/components/ui/CartPlusIcon";
 import { useRouter } from "next/navigation";
 
-import ProductTabs from "./detail/ProductTabs";
 import ProductImageGallery from "./detail/ProductImageGallery";
+import ProductInfoSection from "./detail/ProductInfoSection";
+import HelpAndShippingBanners from "@/components/ui/HelpAndShippingBanners";
 
 import { Product } from "@/types/product";
 import { useCartStore } from "@/store/useCartStore";
 import { useSession } from "next-auth/react";
-import { useWishlistActions } from "@/tanstack-queries/wishlist";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
 import { useGlobalStore } from "@/store/useGlobalStore";
 import Link from "next/link";
@@ -45,8 +41,7 @@ export default function ProductDesc({
   const isLoggedIn = !!session?.user;
   const { symbol, rate } = useCurrencyStore();
   const { taxRules: storeTaxRules, taxRulesLoaded } = useGlobalStore();
-  const { toggleWishlist, isInWishlist } = useWishlistActions();
-  const { addToCart } = useCartStore();
+  const { cart, addToCart } = useCartStore();
 
   // Prefer live store after JS loads; fall back to SSR seed for JS-off / first HTML
   const taxRules = taxRulesLoaded ? storeTaxRules : (initialTaxRules ?? []);
@@ -173,43 +168,8 @@ export default function ProductDesc({
       : 0;
   const hasSale = Boolean(originalPrice && originalPrice > currentPrice);
 
-  let activeBadge = product.badge || "";
-
-  if (rawSave > 0) {
-    switch (discountType) {
-      case "percentage":
-      case "bulk":
-        if (hasDiscountMeta) {
-          activeBadge = `${discountValue}% OFF`;
-        } else if (originalPrice) {
-          activeBadge = `${Math.round((rawSave / originalPrice) * 100)}% OFF`;
-        }
-        break;
-
-      case "fixed":
-        if (hasDiscountMeta) {
-          activeBadge = `${symbol}${(discountValue * rate).toFixed(2)} OFF`;
-        } else {
-          activeBadge = `${symbol}${(rawSave * rate).toFixed(2)} OFF`;
-        }
-        break;
-
-      default:
-        if (!activeBadge && originalPrice) {
-          activeBadge = `${Math.round((rawSave / originalPrice) * 100)}% OFF`;
-        }
-    }
-  }
-
-  const whyChooseUs = [
-    "Reliable Delivery",
-    "Warranty Protection",
-    "Easy Returns",
-    "Wide Product Selection",
-  ];
   const highlights = product?.highlights || [];
   const [pendingQty, setPendingQty] = useState(1);
-  const [showSeller, setShowSeller] = useState(false);
   const images =
     product.images && product?.images?.length > 0
       ? product.images.map((img: any) => img.url)
@@ -225,14 +185,46 @@ export default function ProductDesc({
 
   const numericRating =
     Number(product?.rating ?? (product as any)?.avg_rating ?? 0) || 0;
-  const displayedRating = numericRating > 0 ? numericRating.toFixed(1) : null;
+  const filledStars = Math.round(Math.max(0, Math.min(5, numericRating)));
+  const displayedRating = numericRating > 0 ? numericRating.toFixed(1) : "0";
   const displayedReviews =
     Number(product?.reviews ?? (product as any)?.reviewCount ?? 0) || 0;
   const stockCount = Number((product as any)?.total_available_stock || 0);
+  const productSku = String((product as any)?.sku || "").trim();
+
+  // How many more units can still be added for this product
+  const cartQty =
+    cart.find((i) => i.id.toString() === product.id.toString())?.quantity || 0;
+  const maxCanAdd = Math.max(0, stockCount - cartQty);
+
+  // If cart filled up, keep the qty picker within what is left
+  useEffect(() => {
+    if (maxCanAdd > 0 && pendingQty > maxCanAdd) {
+      setPendingQty(maxCanAdd);
+    }
+  }, [maxCanAdd, pendingQty]);
+
+  // Subtitle from origin only (Phase 1 — no new DB fields)
+  const subtitle = product.country_of_origin
+    ? `From ${product.country_of_origin}`
+    : null;
+
+  // Quality chip: only show product.badge when it is not a sale label
+  const qualityChip =
+    product.badge && !/%|OFF/i.test(product.badge) ? product.badge : null;
+
+  // Meta chips under ratings (wraps on mobile)
+  const metaChips = [
+    product.weight ? String(product.weight) : null,
+    product.country_of_origin || null,
+    qualityChip,
+    productSku || null,
+  ].filter(Boolean) as string[];
 
   const addConfiguredQuantity = (e: React.MouseEvent<HTMLElement>) => {
     if (!priceReady) return;
-    const quantityToAdd = Math.max(1, pendingQty);
+    if (maxCanAdd < 1) return;
+    const quantityToAdd = Math.min(Math.max(1, pendingQty), maxCanAdd);
     addToCart(
       {
         id: product.id,
@@ -247,6 +239,7 @@ export default function ProductDesc({
         subcategory_slug: product.subcategory_slug,
         category_id: product.category_id,
         promo_code: product.promo_code,
+        stock: stockCount,
       },
       isLoggedIn,
       {
@@ -259,149 +252,234 @@ export default function ProductDesc({
 
   return (
     <div className="container mx-auto px-4 py-4 sm:px-6 sm:py-6">
-      {/* Breadcrumbs */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-4 sm:mb-6 text-xs sm:text-sm">
-        <Link
-          href={`/${categorySlug}`}
-          className="flex items-center gap-2 hover:underline"
-        >
-          <p className="text-[#6A7282] whitespace-nowrap">{category}</p>
+      {/* Breadcrumbs — Home / Category / Product */}
+      <nav
+        aria-label="Breadcrumb"
+        className="mb-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[#6A7282] sm:mb-7 sm:text-sm"
+      >
+        <Link href="/" className="hover:underline">
+          Home
+        </Link>
+        <span>/</span>
+        <Link href={`/${categorySlug}`} className="hover:underline">
+          {category}
         </Link>
 
-        {product.subcategory_name && product.subcategory_slug && (
+        {product.subcategory_name && product.subcategory_slug ? (
           <>
-            <span className="text-[#6A7282]">/</span>
+            <span>/</span>
             <Link
               href={`/${categorySlug}/${product.subcategory_slug}`}
               className="hover:underline"
             >
-              <p className="text-[#6A7282] whitespace-nowrap">
-                {product.subcategory_name}
-              </p>
+              {product.subcategory_name}
             </Link>
           </>
-        )}
+        ) : null}
 
-        <span className="text-[#6A7282]">/</span>
-        <p className="text-gray-900 font-medium wrap-break-word">
+        <span>/</span>
+        <span className="font-medium text-gray-900 wrap-break-word">
           {product.name}
-          {product.weight ? ` ${product.weight}` : ""}
-        </p>
-      </div>
+        </span>
+      </nav>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-12">
-        {/* Left Gallery */}
-        <div>
+      {/* Figma: gallery left, details right, banners full-width under both */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,33.75rem)_minmax(0,1fr)] lg:gap-x-10 lg:gap-y-6 xl:gap-x-12">
+        {/* Left — image gallery */}
+        <div className="mx-auto w-full max-w-[33.75rem] min-w-0 lg:mx-0">
           <ProductImageGallery
             images={images}
             name={`${product.name}${product.weight ? ` ${product.weight}` : ""}`}
-            badge={
-              (product as any).category_name ||
-              category ||
-              undefined
-            }
           />
         </div>
 
-        {/* Right Info Details */}
-        <div className="space-y-4 sm:space-y-5" data-cart-anchor>
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-gray-900 leading-tight">
-            {product.name}
-            {product.weight ? ` ${product.weight}` : ""}
-          </h1>
-          {product.seller_name ? (
-            showSeller ? (
-              <p className="text-xs sm:text-sm font-medium text-orange-700">
-                Sold by {product.seller_name}
+        {/* Right — product buy box (Figma order) */}
+        <div className="min-w-0 space-y-3.5 sm:space-y-4" data-cart-anchor>
+          <div className="space-y-1">
+            <h1 className="text-[1.65rem] font-bold leading-tight text-[#1A1A1A] sm:text-3xl lg:text-[2.125rem]">
+              {product.name}
+              {product.weight ? ` ${product.weight}` : ""}
+            </h1>
+            {subtitle ? (
+              <p className="text-sm text-[#6B7280] sm:text-[0.95rem]">
+                {subtitle}
               </p>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowSeller(true)}
-                className="text-xs sm:text-sm font-medium text-orange-700 underline-offset-2 hover:underline"
-              >
-                View seller
-              </button>
-            )
-          ) : null}
-          <p className="text-sm sm:text-base text-gray-500">
-            Origin: {product.country_of_origin || "International"}
-          </p>
+            ) : null}
+          </div>
 
-          {/* Star Ratings */}
-          <div className="flex items-center gap-2">
-            <div className="flex">
+          {/* Stars + "X / 5 Based on N reviews" */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-0.5" aria-hidden>
               {Array(5)
                 .fill(0)
                 .map((_, i) => (
                   <Star
                     key={i}
                     size={15}
+                    strokeWidth={1.5}
                     className={
-                      i < Math.round(Math.max(0, Math.min(5, numericRating)))
-                        ? "text-yellow-400"
-                        : "text-gray-300"
+                      i < filledStars ? "text-amber-400" : "text-gray-300"
                     }
-                    fill={
-                      i < Math.round(Math.max(0, Math.min(5, numericRating)))
-                        ? "currentColor"
-                        : "none"
-                    }
+                    fill={i < filledStars ? "currentColor" : "none"}
                   />
                 ))}
             </div>
-            {displayedRating ? (
-              <span className="text-xs sm:text-sm font-semibold text-gray-700">
-                {displayedRating}
+            <p className="text-xs text-[#4B5563] sm:text-sm">
+              <span className="font-semibold text-[#1F2937]">
+                {displayedRating} / 5
               </span>
-            ) : (
-              <span className="text-xs sm:text-sm text-gray-500">No rating yet</span>
-            )}
-            <span className="text-xs sm:text-sm font-semibold text-orange-500">
-              ({displayedReviews} {displayedReviews === 1 ? "review" : "reviews"})
-            </span>
+              <span className="mx-1 text-gray-400">Based on</span>
+              {displayedReviews}{" "}
+              {displayedReviews === 1 ? "review" : "reviews"}
+            </p>
           </div>
 
-          {/* Price / savings */}
+          {/* Chips: weight · origin · quality · SKU */}
+          {metaChips.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {metaChips.map((chip) => (
+                <span
+                  key={chip}
+                  className="inline-flex max-w-full items-center rounded-md bg-[#F3F4F6] px-3 py-1.5 text-xs font-medium text-[#374151] sm:text-sm"
+                >
+                  <span className="truncate">{chip}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {/* Stock — green "In stock" pill + gray ships text (Figma) */}
           {isPriceAvailable ? (
-            <div
-              className={`flex flex-wrap items-center gap-3 sm:gap-4 ${
-                hasSale ? "rounded-xl border border-slate-200 p-3 sm:px-4 sm:py-3 bg-white" : ""
-              }`}
-            >
+            stockCount > 0 ? (
+              <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-[#E8F8EE] px-2.5 py-1 font-semibold text-[#15803D]">
+                  <Check size={14} strokeWidth={2.5} />
+                  In stock
+                </span>
+                <span className="text-[#6B7280]">Ships within 24 hours</span>
+              </div>
+            ) : (
+              <div className="inline-flex w-fit items-center rounded-md bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 sm:text-sm">
+                Out of stock
+              </div>
+            )
+          ) : null}
+
+          {/* Buy box: light gray border from price → qty/Add to Cart (Figma) */}
+          {isPriceAvailable ? (
+            <div className="space-y-3 rounded-xl border border-[#E5E7EB] p-3.5 sm:space-y-4 sm:p-4">
+              {/* Price row — dark brown-orange price, red strike, solid red You save */}
               {!priceReady ? (
                 <span
-                  className="inline-block h-10 sm:h-12 w-28 animate-pulse rounded bg-orange-100"
+                  className="inline-block h-10 w-40 animate-pulse rounded bg-orange-100"
                   aria-hidden
                 />
               ) : (
-                <>
-                  {hasSale && originalPrice && (
-                    <span className="text-2xl sm:text-3xl lg:text-5xl font-bold leading-none text-gray-400 line-through">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <span className="text-[2rem] font-extrabold leading-none text-[#A85400] sm:text-[2.5rem]">
                       {symbol}
-                      {(originalPrice * rate).toFixed(2)}
+                      {(currentPrice * rate).toFixed(2)}
                     </span>
-                  )}
-                  <span
-                    className={`font-extrabold leading-none text-orange-500 ${
-                      hasSale ? "text-3xl sm:text-4xl lg:text-6xl" : "text-3xl sm:text-4xl lg:text-5xl"
-                    }`}
-                  >
-                    {symbol}
-                    {(currentPrice * rate).toFixed(2)}
-                  </span>
-                  {hasSale && rawSave > 0 && (
-                    <p className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-green-100 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm lg:text-lg font-bold text-green-700">
-                      <Clock3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-[18px] lg:h-[18px]" />
+                    <span className="text-sm font-medium text-[#8B5E3C] sm:text-base">
+                      (incl. VAT)
+                    </span>
+                    {hasSale && originalPrice ? (
+                      <span className="text-lg font-semibold text-[#EF4444] line-through sm:text-xl">
+                        {symbol}
+                        {(originalPrice * rate).toFixed(2)}
+                      </span>
+                    ) : null}
+                  </div>
+                  {hasSale && rawSave > 0 ? (
+                    <span className="ml-auto inline-flex shrink-0 items-center rounded-md bg-[#EF4444] px-3 py-1.5 text-xs font-bold text-white sm:text-sm">
                       You save {symbol}
                       {(rawSave * rate).toFixed(2)}
-                    </p>
-                  )}
-                </>
+                    </span>
+                  ) : null}
+                </div>
               )}
+
+              {/* Pack size — Phase 1: current weight only */}
+              {product.weight ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-[#1A1A1A]">
+                    Pack size
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <span className="inline-flex items-center rounded-lg border-2 border-[#F18A00] bg-[#FFF4E8] px-3.5 py-2 text-xs font-semibold text-[#1A1A1A] sm:text-sm">
+                      {product.weight} per unit
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Quantity + Add to Cart on one row */}
+              <div className="notranslate space-y-2" translate="no">
+                <p className="text-sm font-semibold text-[#1A1A1A]">Quantity</p>
+                <div className="flex min-w-0 flex-wrap items-stretch gap-2.5 sm:gap-3">
+                  <div className="inline-flex h-12 shrink-0 items-stretch overflow-hidden rounded-lg border border-gray-300 bg-[#F3F4F6] sm:h-[52px]">
+                    <button
+                      type="button"
+                      aria-label={`Decrease quantity of ${product.name}`}
+                      onClick={() =>
+                        setPendingQty((prev) => Math.max(1, prev - 1))
+                      }
+                      disabled={pendingQty <= 1}
+                      className="flex h-full w-11 shrink-0 cursor-pointer select-none items-center justify-center text-lg font-medium text-stone-700 transition hover:bg-gray-200 active:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 sm:w-12"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      max={Math.max(1, maxCanAdd)}
+                      step={1}
+                      inputMode="numeric"
+                      aria-label={`Quantity of ${product.name}`}
+                      value={pendingQty}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === "" || raw.includes(".") || raw.includes(",")) return;
+                        const value = Math.floor(Number(raw));
+                        if (!Number.isFinite(value) || value < 1) return;
+                        // Keep typed qty within remaining stock
+                        setPendingQty(
+                          maxCanAdd > 0 ? Math.min(value, maxCanAdd) : 1,
+                        );
+                      }}
+                      className="h-full w-12 shrink-0 border-x border-gray-300 bg-white text-center text-sm font-semibold text-stone-900 outline-none [appearance:textfield] sm:w-14 sm:text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Increase quantity of ${product.name}`}
+                      onClick={() =>
+                        setPendingQty((prev) =>
+                          maxCanAdd > 0 ? Math.min(prev + 1, maxCanAdd) : prev,
+                        )
+                      }
+                      disabled={maxCanAdd < 1 || pendingQty >= maxCanAdd}
+                      className="flex h-full w-11 shrink-0 cursor-pointer select-none items-center justify-center text-lg font-medium text-stone-700 transition hover:bg-gray-200 active:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 sm:w-12"
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label={`Add ${pendingQty} ${product.name} to cart`}
+                    onClick={addConfiguredQuantity}
+                    disabled={!priceReady || maxCanAdd < 1}
+                    className="inline-flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#F18A00] px-4 text-sm font-bold text-white transition hover:bg-[#e07d00] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:h-[52px] sm:text-base"
+                  >
+                    <ShoppingCart className="h-5 w-5 shrink-0" />
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
             </div>
           ) : (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 sm:p-4 text-amber-800">
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800 sm:p-4">
               <AlertCircle className="mt-0.5 size-5 shrink-0 text-amber-600" />
               <div>
                 <p className="text-sm font-semibold">Pricing Unavailable</p>
@@ -412,153 +490,53 @@ export default function ProductDesc({
             </div>
           )}
 
-          {/* Stock only when a country price exists — otherwise Pricing Unavailable is enough */}
-          {isPriceAvailable && (
-            <div
-              className={`rounded-lg px-3.5 py-2.5 text-xs sm:text-sm font-semibold ${
-                stockCount > 0
-                  ? "bg-green-50 text-green-700"
-                  : "bg-red-50 text-red-700"
-              }`}
+          {/* Checkout stays outside the buy box */}
+          {isPriceAvailable ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                if (!priceReady) return;
+                addConfiguredQuantity(e);
+                router.push("/checkout");
+              }}
+              disabled={!priceReady}
+              className="notranslate inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-lg bg-[#1A1A1A] text-sm font-bold text-white transition hover:bg-black active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:h-[52px] sm:text-base"
+              translate="no"
             >
-              <span className="inline-flex items-center gap-2">
-                <Check size={16} />
-                {stockCount > 0
-                  ? "In Stock - Ships Within 24 hours"
-                  : "Out of stock"}
-              </span>
-            </div>
-          )}
+              Checkout Now
+            </button>
+          ) : null}
 
-          {/* Qty picker + cart icon (+ wishlist) */}
-          {isPriceAvailable && (
-            <div className="notranslate space-y-2.5 sm:space-y-3" translate="no">
-              <div className="flex flex-col items-start gap-2 sm:gap-2.5">
-                {product.weight ? (
-                  <span className="inline-flex rounded-lg bg-gray-100 px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-700">
-                    {product.weight} per unit
-                  </span>
-                ) : null}
-                <p className="text-base sm:text-lg font-semibold text-gray-900">
-                  Quantity
-                </p>
-              </div>
-              <div className="flex min-w-0 flex-wrap items-stretch gap-2.5 sm:gap-3">
-                <div className="inline-flex h-12 sm:h-14 shrink-0 items-stretch overflow-hidden rounded-xl border border-gray-200 bg-white">
-                  <button
-                    type="button"
-                    aria-label={`Decrease quantity of ${product.name}`}
-                    onClick={() =>
-                      setPendingQty((prev) => Math.max(1, prev - 1))
-                    }
-                    disabled={pendingQty <= 1}
-                    className="h-full w-11 sm:w-12 shrink-0 flex items-center justify-center bg-gray-100 text-lg font-medium text-stone-700 transition hover:bg-gray-200 active:bg-gray-300 disabled:opacity-40 disabled:cursor-not-allowed select-none cursor-pointer"
-                  >
-                    −
-                  </button>
-                  <input
-                    type="number"
-                    min={1}
-                    aria-label={`Quantity of ${product.name}`}
-                    value={pendingQty}
-                    onChange={(e) => {
-                      const value = Number(e.target.value);
-                      if (isNaN(value) || value < 1) return;
-                      setPendingQty(value);
-                    }}
-                    className="h-full w-12 sm:w-14 shrink-0 border-x border-gray-200 bg-white text-center text-sm sm:text-base font-semibold text-stone-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Increase quantity of ${product.name}`}
-                    onClick={() => setPendingQty((prev) => prev + 1)}
-                    className="h-full w-11 sm:w-12 shrink-0 flex items-center justify-center bg-gray-100 text-lg font-medium text-stone-700 transition hover:bg-gray-200 active:bg-gray-300 select-none cursor-pointer"
-                  >
-                    +
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  aria-label={`Add ${pendingQty} ${product.name} to cart`}
-                  onClick={addConfiguredQuantity}
-                  disabled={!priceReady}
-                  className="cursor-pointer shrink-0 h-12 w-12 sm:h-14 sm:w-auto sm:min-w-[100px] sm:px-4 rounded-xl bg-[#FE8C00] hover:bg-[#e57e00] text-white flex items-center justify-center transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <CartPlusIcon className="h-7 w-auto sm:h-9 shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    toggleWishlist({
-                      id: product.id,
-                      name: product.name,
-                      image: images[0],
-                      base_price: isPriceAvailable ? currentPrice : 0,
-                      slug: product.slug,
-                      category_slug: product.category_slug,
-                      subcategory_slug: product.subcategory_slug,
-                    })
-                  }
-                  className={`inline-flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer shadow-sm ${
-                    isInWishlist(product.id)
-                      ? "border-red-500 bg-red-500 text-white"
-                      : "border-gray-200 bg-white text-gray-700 hover:border-red-400 hover:text-red-500"
-                  }`}
-                  aria-label="Toggle wishlist"
-                >
-                  <Heart
-                    className={`h-5 w-5 sm:h-6 sm:w-6 ${isInWishlist(product.id) ? "fill-white text-white" : ""}`}
-                  />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Buy now */}
-          {isPriceAvailable && (
-            <div className="notranslate space-y-2.5 sm:space-y-3 pt-1" translate="no">
-              <button
-                type="button"
-                onClick={(e) => {
-                  if (!priceReady) return;
-                  addConfiguredQuantity(e);
-                  router.push("/checkout");
-                }}
-                className="inline-flex h-12 sm:h-14 w-full items-center justify-center gap-2 rounded-2xl bg-stone-900 text-sm sm:text-base lg:text-lg font-bold text-white transition hover:bg-black shadow-md shadow-black/15 active:scale-[0.99] cursor-pointer ring-1 ring-stone-800/10"
-              >
-                <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400 fill-amber-400" />
-                <span>Buy Now</span>
-              </button>
-            </div>
-          )}
-
-          {/* Why choose us */}
-          <section className="pt-2">
-            <p className="text-xl sm:text-2xl font-bold text-gray-900">Why choose us?</p>
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {whyChooseUs.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-2 text-sm text-gray-600">
-                  <Check size={15} className="text-green-600" />
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Product highlights if available */}
-          {highlights.length > 0 && (
-            <div className="grid grid-cols-1 gap-2 border-t border-gray-100 pt-4 sm:grid-cols-2">
+          {highlights.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2 border-t border-gray-100 pt-3 sm:grid-cols-2">
               {highlights.map((item: any, idx: any) => (
-                <div key={idx} className="flex items-center gap-2 text-sm text-gray-700">
-                  <Check size={16} className="flex-shrink-0 text-green-600" />
+                <div
+                  key={idx}
+                  className="flex items-center gap-2 text-sm text-gray-700"
+                >
+                  <Check size={16} className="shrink-0 text-green-600" />
                   <span>{item}</span>
                 </div>
               ))}
             </div>
-          )}
+          ) : null}
+        </div>
+
+        {/* Full-width row under image + buy box — side-by-side like Figma */}
+        <div className="col-span-full">
+          <HelpAndShippingBanners />
         </div>
       </div>
-      <ProductTabs product={product} />
+
+      {/* Sections + nutrition come from store_products.info_sections / nutrition (already cleaned in the query) */}
+      <ProductInfoSection
+        productName={product.name}
+        description={product.description}
+        healthBenefits={product.health_benefits}
+        weight={product.weight}
+        sections={product.info_sections ?? null}
+        nutrition={product.nutrition ?? null}
+      />
     </div>
   );
 }

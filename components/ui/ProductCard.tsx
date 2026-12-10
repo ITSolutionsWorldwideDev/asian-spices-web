@@ -80,7 +80,8 @@ export default function ProductCard({
   const setPickQty = (productId: string, qty: number) => {
     setQtyByProduct((prev) => ({
       ...prev,
-      [productId]: Math.max(1, qty),
+      // Whole numbers only
+      [productId]: Math.max(1, Math.floor(Number(qty)) || 1),
     }));
   };
 
@@ -321,11 +322,15 @@ export default function ProductCard({
                   <input
                     type="number"
                     min={1}
+                    step={1}
+                    inputMode="numeric"
                     aria-label={`Quantity of ${product.name}`}
                     value={pickQty}
                     onChange={(e) => {
-                      const value = Number(e.target.value);
-                      if (isNaN(value) || value < 1) return;
+                      const raw = e.target.value;
+                      if (raw === "" || raw.includes(".") || raw.includes(",")) return;
+                      const value = Math.floor(Number(raw));
+                      if (!Number.isFinite(value) || value < 1) return;
                       setPickQty(product.id, value);
                     }}
                     className="h-full w-8 sm:w-9 shrink-0 border-x border-gray-200 bg-white text-center text-sm font-semibold text-stone-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -359,6 +364,9 @@ export default function ProductCard({
                         subcategory_slug: product.subcategory_slug,
                         category_id: product.category_id,
                         promo_code: product.promo_code,
+                        stock: Number(
+                          (product as any).total_available_stock || 0,
+                        ),
                       },
                       isLoggedIn,
                       {
@@ -580,10 +588,14 @@ export default function ProductCard({
                   <input
                     type="number"
                     min={1}
-                    value={cartItem.quantity}
+                    step={1}
+                    inputMode="numeric"
+                    value={Math.floor(Number(cartItem.quantity)) || 1}
                     onChange={(e) => {
-                      const value = Number(e.target.value);
-                      if (isNaN(value) || value < 1) return;
+                      const raw = e.target.value;
+                      if (raw === "" || raw.includes(".") || raw.includes(",")) return;
+                      const value = Math.floor(Number(raw));
+                      if (!Number.isFinite(value) || value < 1) return;
                       setQty(product.id, value, isLoggedIn);
                     }}
                     className="w-12 text-center text-sm font-semibold outline-none bg-transparent"
@@ -612,6 +624,9 @@ export default function ProductCard({
                         slug: product.slug,
                         category_slug: product.category_slug,
                         subcategory_slug: product.subcategory_slug,
+                        stock: Number(
+                          (product as any).total_available_stock || 0,
+                        ),
                       },
                       isLoggedIn,
                       { anchor: anchorFromClick(e) },

@@ -1,5 +1,6 @@
 export const REDIS_KEYS = {
-  SHOP_CATEGORIES: "shop:categories",
+  // v2 = exclude inactive brands/categories/subcategories
+  SHOP_CATEGORIES: "shop:categories:v2",
   SALE_PRODUCTS: "sale:products",
   /** Home SSR bundle (flash sale + categories + explore + recipes + reviews) */
   HOME_PAGE: "home:page",
@@ -23,9 +24,9 @@ export const REDIS_KEYS = {
   /***get the first 20 product of each category */
   GET_FIRST_20_PRODUCT_OF_EACH_CATEGORY: "get:first:20:product:of:each:category",
 
-  /** Category first-page sidebar (unfiltered) */
-  CATEGORY_SUBCATEGORIES: "category:subcategories",
-  CATEGORY_BRANDS: "category:brands",
+  /** Category first-page sidebar (unfiltered); v2 = active status only */
+  CATEGORY_SUBCATEGORIES: "category:subcategories:v2",
+  CATEGORY_BRANDS: "category:brands:v2",
 
   /** Currency list for price display / currency switcher */
   CURRENCIES: "currencies:list",
@@ -53,9 +54,9 @@ export function saleProductsCacheKey(countryCode: string) {
   return `${REDIS_KEYS.SALE_PRODUCTS}:${countryCode.toUpperCase()}`;
 }
 
-/** Full home-page SSR payload for one country (v2 = recipes include YouTube stats). */
+/** Full home-page SSR payload for one country (v3 = active categories/subs only). */
 export function homePageCacheKey(countryCode: string = "NL") {
-  return `${REDIS_KEYS.HOME_PAGE}:v2:${countryCode.toUpperCase()}`;
+  return `${REDIS_KEYS.HOME_PAGE}:v3:${countryCode.toUpperCase()}`;
 }
 
 /** Home Explore the Collection when "All" is selected (v2 includes total). */
