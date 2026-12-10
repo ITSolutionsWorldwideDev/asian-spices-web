@@ -59,6 +59,7 @@ export async function getSubcategorySitemapEntries(): Promise<SitemapEntry[]> {
      FROM store_subcategories sc
      JOIN store_categories c ON c.id = sc.category_id
      WHERE c.status = 1
+       AND sc.status = 1
      ORDER BY c.slug ASC, sc.slug ASC`,
   );
 

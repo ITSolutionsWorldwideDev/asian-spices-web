@@ -25,6 +25,7 @@ export async function fetchShopCategoriesFromDb(): Promise<ShopCategory[]> {
      FROM store_categories c
      LEFT JOIN store_subcategories sc
        ON sc.category_id = c.id
+      AND sc.status = 1
       AND EXISTS (
         SELECT 1 FROM store_products p
         WHERE p.subcategory_id = sc.id AND p.status = 1
@@ -125,7 +126,9 @@ export const getCatalogMatchForSlug = async (slug: string) => {
             c.slug AS category_slug, c.name AS category_name
      FROM store_subcategories sc
      JOIN store_categories c ON c.id = sc.category_id
-     WHERE LOWER(sc.slug) = LOWER($1) AND c.status = 1
+     WHERE LOWER(sc.slug) = LOWER($1)
+       AND sc.status = 1
+       AND c.status = 1
        AND EXISTS (
          SELECT 1 FROM store_products p
          WHERE p.subcategory_id = sc.id AND p.status = 1
@@ -177,6 +180,7 @@ export const getStoreSubcategoryBySlug = async (
      JOIN store_categories c ON c.id = sc.category_id
      WHERE LOWER(c.slug) = ANY($1::text[])
        AND LOWER(sc.slug) = ANY($2::text[])
+       AND sc.status = 1
        AND c.status = 1`,
     [catVariations, subVariations],
   );
@@ -188,7 +192,8 @@ export const getCategoryWithSubcategories = async (slug: string) => {
     const categoryResult = await pool.query(
       `SELECT id, slug
        FROM store_categories
-       WHERE LOWER(slug) = LOWER($1)`,
+       WHERE LOWER(slug) = LOWER($1)
+         AND status = 1`,
       [slug],
     );
 
@@ -211,6 +216,7 @@ export const getCategoryWithSubcategories = async (slug: string) => {
          ) AS product_count
        FROM store_subcategories
        WHERE category_id = $1
+         AND status = 1
        ORDER BY name ASC`,
       [category.id],
     );
