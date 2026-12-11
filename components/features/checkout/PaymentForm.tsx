@@ -151,6 +151,17 @@ export default function PaymentForm({
           </span>
         </label>
 
+        {/* Webshop Keurmerk trust badge under terms agreement */}
+        <div className="mt-3 sm:mt-4">
+          <Image
+            src="/assets/trust/webshop-keurmerk.png"
+            alt="Webshop Keurmerk"
+            width={180}
+            height={56}
+            className="h-10 w-auto sm:h-12"
+          />
+        </div>
+
         {!agreedToTerms && !disabled ? (
           <p className="mt-2 text-xs text-gray-500">
             Please agree to the Terms &amp; Conditions and Privacy Policy to

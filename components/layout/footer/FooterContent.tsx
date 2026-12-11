@@ -211,6 +211,16 @@ const FooterContent = () => {
                 </a>
               </li>
             </ul>
+            {/* Webshop Keurmerk trust badge under contact details */}
+            <div className="mt-4">
+              <Image
+                src="/assets/trust/webshop-keurmerk.png"
+                alt="Webshop Keurmerk"
+                width={160}
+                height={50}
+                className="h-9 w-auto sm:h-10"
+              />
+            </div>
           </div>
         </div>
 
