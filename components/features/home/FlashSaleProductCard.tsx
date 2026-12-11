@@ -149,6 +149,8 @@ export default function FlashSaleProductCard({
         subcategory_slug: p.subcategory_slug,
         category_id: p.category_id,
         promo_code: p.promo_code,
+        // Keep catalog stock — the card uses this when adding to cart
+        total_available_stock: Number(p.total_available_stock) || 0,
       };
     });
   }, [rawProducts]);
@@ -422,9 +424,7 @@ export default function FlashSaleProductCard({
                         subcategory_slug: item.subcategory_slug,
                         category_id: item.category_id,
                         promo_code: item.promo_code,
-                        stock: Number(
-                          (item as any).total_available_stock || 0,
-                        ),
+                        stock: item.total_available_stock,
                       },
                       isLoggedIn,
                       {
