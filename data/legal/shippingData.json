@@ -29,8 +29,8 @@
         {
           "type": "list",
           "items": [
-            "Orders below €50: flat shipping fee of €6.95.",
-            "Orders of €50 or more: free shipping.",
+            "Orders below €29.95: flat shipping fee of €6.95.",
+            "Orders of €29.95 or more: free shipping.",
             "Minimum order value: €10.00 per order.",
             "Frozen and fresh products: the same shipping rates and minimum order value apply; there is no separate threshold for these product categories."
           ]

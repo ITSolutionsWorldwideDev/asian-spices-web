@@ -3,7 +3,7 @@
 import type { CartItem } from "@/types/cart";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 
-export const FREE_SHIPPING_THRESHOLD = 50;
+export const FREE_SHIPPING_THRESHOLD = 29.95;
 export const MIN_ORDER_AMOUNT_EUR = 10;
 export const BASE_CURRENCY = "EUR";
 
@@ -150,7 +150,7 @@ export function calculateRecipeLikeDiscountAmount(
 import { CartItem } from "@/store/useCartStore";
 
 // export const TAX_RATE = 0.21;
-export const FREE_SHIPPING_THRESHOLD = 50;
+export const FREE_SHIPPING_THRESHOLD = 29.95;
 export const BASE_CURRENCY = "EUR";
 
 export const SHIPPING_OPTIONS = {

@@ -18,6 +18,7 @@ import {
   SHIPPING_OPTIONS,
   ShippingMethod,
   MIN_ORDER_AMOUNT_EUR,
+  FREE_SHIPPING_THRESHOLD,
 } from "@/lib/commerce/pricing";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 
@@ -358,7 +359,7 @@ export default function Cart() {
             <div className="flex items-center gap-2">
               <Truck size={16} className="text-orange-500" />
               Free Shipping on orders over {symbol}
-              {(rate * 50).toFixed(2)} on Standard Delivery
+              {(rate * FREE_SHIPPING_THRESHOLD).toFixed(2)} on Standard Delivery
             </div>
           </div>
         </div>

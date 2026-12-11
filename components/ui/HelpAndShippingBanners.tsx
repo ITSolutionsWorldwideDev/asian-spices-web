@@ -48,7 +48,7 @@ export default function HelpAndShippingBanners() {
             </span>
             <div className="min-w-0">
               <p className="min-h-[2.5em] text-[13px] font-bold leading-snug text-black sm:min-h-0 sm:text-[14px]">
-                Free Shipping on €50+
+                Free Shipping on €29.95+
               </p>
               <p className="mt-1 text-[12px] leading-snug text-black sm:text-[13px]">
                 Delivered to your door

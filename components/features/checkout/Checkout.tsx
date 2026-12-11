@@ -25,6 +25,7 @@ import {
   convertPrice,
   applyDiscount,
   MIN_ORDER_AMOUNT_EUR,
+  FREE_SHIPPING_THRESHOLD,
   calculateRecipeLikeDiscountAmount,
   SHIPPING_OPTIONS,
 } from "@/lib/commerce/pricing";
@@ -190,7 +191,6 @@ export default function Checkout() {
     0,
   );
 
-  const FREE_SHIPPING_THRESHOLD = 50;
   const qualifiesForFreeStandard = baseSubtotal >= FREE_SHIPPING_THRESHOLD;
 
   const currentShippingPrice = selectedOption

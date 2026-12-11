@@ -22,7 +22,7 @@ Use the filters at the top of this page, or head straight to the category you ne
 You will also find household essentials and kitchenware alongside the food ranges.
 
 Why Shop for Asian Groceries Online with Asian Spices:
-• Delivery across the Netherlands: Orders of €50 or more ship free; below that a flat €6.95 applies, with a €10 minimum order. Order before 11:00 and your parcel is dispatched the same working day, with delivery typically 3 to 4 working days after dispatch.
+• Delivery across the Netherlands: Orders of €29.95 or more ship free; below that a flat €6.95 applies, with a €10 minimum order. Order before 11:00 and your parcel is dispatched the same working day, with delivery typically 3 to 4 working days after dispatch.
 • Fresh, frozen and dry goods: Frozen products ship at the same rates as the rest of your basket, so you can add frozen breads to a spice and rice order.
 • Packed to protect freshness: Spices and herbs are packed in protective, airtight packaging to keep their aroma and quality during transport.
 • Recipes included: Browse our recipes for ideas on how to cook with what you buy.
@@ -55,7 +55,7 @@ export const allProductsFaqs = [
   {
     question: "How much does delivery cost?",
     answer:
-      "Orders of €50 or more ship free. Orders below €50 have a flat shipping fee of €6.95. The same rates apply to frozen and fresh products.",
+      "Orders of €29.95 or more ship free. Orders below €29.95 have a flat shipping fee of €6.95. The same rates apply to frozen and fresh products.",
   },
   {
     question: "Is there a minimum order amount?",
