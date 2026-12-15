@@ -4,11 +4,11 @@
 
 import { useEffect, useState ,useRef} from "react";
 import {
-  Star,
   Check,
   AlertCircle,
   ShoppingCart,
 } from "lucide-react";
+// import { Star } from "lucide-react"; // unused while review row is commented out
 import { useRouter } from "next/navigation";
 
 import ProductImageGallery from "./detail/ProductImageGallery";
@@ -169,6 +169,8 @@ export default function ProductDesc({
 
   const highlights = product?.highlights || [];
   const [pendingQty, setPendingQty] = useState(1);
+  // Store name stays hidden until the customer clicks "Sold by"
+  const [showSellerName, setShowSellerName] = useState(false);
   const images =
     product.images && product?.images?.length > 0
       ? product.images.map((img: any) => img.url)
@@ -182,12 +184,13 @@ export default function ProductDesc({
       .replace(/-+/g, "-")
       .toLowerCase();
 
-  const numericRating =
-    Number(product?.rating ?? (product as any)?.avg_rating ?? 0) || 0;
-  const filledStars = Math.round(Math.max(0, Math.min(5, numericRating)));
-  const displayedRating = numericRating > 0 ? numericRating.toFixed(1) : "0";
-  const displayedReviews =
-    Number(product?.reviews ?? (product as any)?.reviewCount ?? 0) || 0;
+  // Review summary vars unused while the review row is commented out
+  // const numericRating =
+  //   Number(product?.rating ?? (product as any)?.avg_rating ?? 0) || 0;
+  // const filledStars = Math.round(Math.max(0, Math.min(5, numericRating)));
+  // const displayedRating = numericRating > 0 ? numericRating.toFixed(1) : "0";
+  // const displayedReviews =
+  //   Number(product?.reviews ?? (product as any)?.reviewCount ?? 0) || 0;
   const stockCount = Number((product as any)?.total_available_stock || 0);
   const productSku = String((product as any)?.sku || "").trim();
 
@@ -306,7 +309,7 @@ export default function ProductDesc({
             ) : null}
           </div>
 
-          {/* Stars + "X / 5 Based on N reviews" */}
+          {/* Stars + "X / 5 Based on N reviews" — temporarily hidden
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-0.5" aria-hidden>
               {Array(5)
@@ -332,6 +335,7 @@ export default function ProductDesc({
               {displayedReviews === 1 ? "review" : "reviews"}
             </p>
           </div>
+          */}
 
           {/* Chips: weight · origin · quality · SKU */}
           {metaChips.length > 0 ? (
@@ -362,6 +366,25 @@ export default function ProductDesc({
                 Out of stock
               </div>
             )
+          ) : null}
+
+          {/* Store that owns the country offer — name shown after click */}
+          {product.seller_name ? (
+            <div className="text-sm sm:text-[0.95rem]">
+              {showSellerName ? (
+                <p className="font-medium text-orange-700">
+                  Sold by {product.seller_name}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowSellerName(true)}
+                  className="font-medium text-orange-700 underline underline-offset-2 transition hover:text-orange-800"
+                >
+                  Sold by
+                </button>
+              )}
+            </div>
           ) : null}
 
           {/* Buy box: light gray border from price → qty/Add to Cart (Figma) */}

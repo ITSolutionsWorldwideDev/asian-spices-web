@@ -352,6 +352,15 @@ export default function Cart() {
           </Link>
 
           <div className="mt-6 space-y-2 text-sm text-gray-500 pt-2">
+            <div className="pb-1">
+              <Image
+                src="/assets/trust/webshop-keurmerk.png"
+                alt="Webshop Keurmerk"
+                width={160}
+                height={50}
+                className="h-9 w-auto sm:h-10"
+              />
+            </div>
             <div className="flex items-center gap-2">
               <ShieldCheck size={16} className="text-green-500" />
               Secure Checkout

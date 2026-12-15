@@ -3,11 +3,13 @@ import { revalidatePath } from "next/cache";
 import { redis } from "@/lib/redis/client";
 import {
   getFirst20ProductOfEachCategoryCacheKey,
+  getMostlyViewdProductsCacheKey,
   homeExploreAllCacheKey,
   homePageCacheKey,
   saleProductsCacheKey,
   categoryBrandsCacheKey,
   categorySubcategoriesCacheKey,
+  REDIS_KEYS,
 } from "@/lib/redis/keys";
 
 /**
@@ -33,7 +35,8 @@ export async function POST(req: NextRequest) {
       productSlug?: string;
     };
 
-    const paths = new Set<string>(["/products"]);
+    // Home = Flash Sale SSR; /products = catalog list
+    const paths = new Set<string>(["/", "/products"]);
 
     if (body.categorySlug) {
       paths.add(`/${body.categorySlug}`);
@@ -52,9 +55,9 @@ export async function POST(req: NextRequest) {
       revalidatePath(path);
     }
 
-    // Drop Redis listing caches so the regenerated page is not stale
+    // Drop Redis listing + product caches so regenerated pages are not stale
     const category = body.categorySlug || "all";
-    const redisKeys = [
+    const redisKeys = new Set<string>([
       homePageCacheKey("NL"),
       getFirst20ProductOfEachCategoryCacheKey(category, "NL"),
       getFirst20ProductOfEachCategoryCacheKey("all", "NL"),
@@ -62,11 +65,27 @@ export async function POST(req: NextRequest) {
       saleProductsCacheKey("NL"),
       categoryBrandsCacheKey(category),
       categorySubcategoriesCacheKey(category),
-    ];
+    ]);
+
+    // Product detail Redis (mostly-viewed slugs) — clear for NL and any other country key
+    if (body.productSlug) {
+      redisKeys.add(getMostlyViewdProductsCacheKey(body.productSlug, "NL"));
+    }
 
     if (redis) {
       try {
-        await redis.del(...redisKeys);
+        if (body.productSlug) {
+          const detailPattern = `${REDIS_KEYS.GET_MOSTLY_VIEWD_PRODUCTS}:${body.productSlug}:*`;
+          const detailKeys = await redis.keys(detailPattern);
+          for (const key of detailKeys) {
+            redisKeys.add(key);
+          }
+        }
+
+        const keysToDelete = Array.from(redisKeys);
+        if (keysToDelete.length > 0) {
+          await redis.del(...keysToDelete);
+        }
       } catch (error) {
         console.error("Redis cache bust failed (ISR still ran):", error);
       }
