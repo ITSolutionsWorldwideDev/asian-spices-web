@@ -81,7 +81,8 @@ export default function ProductDesc({
    * Payable price:
    * - Always need a country offer (min_offered_price) to sell
    * - On catalog sale, take the better of sale_price and country offer
-   *   so we never ignore sale_price (previous bug: only min_offered + reverse %)
+   * - Crossed-out "was" price only for a real sale/discount — not when
+   *   another store is simply cheaper than base_price
    */
   let currentPrice = 0;
   let originalPrice: number | null = null;
@@ -108,8 +109,6 @@ export default function ProductDesc({
           default:
             if (basePrice > currentPrice) originalPrice = basePrice;
         }
-      } else if (basePrice > currentPrice) {
-        originalPrice = basePrice;
       }
     }
   }
