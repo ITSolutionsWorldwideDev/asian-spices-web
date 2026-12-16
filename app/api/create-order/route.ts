@@ -13,6 +13,10 @@ import {
 } from "@/core/order-routing";
 import { generateNextOrderNumber } from "@/core/order-routing/order-number";
 import { MIN_ORDER_AMOUNT_EUR } from "@/lib/commerce/pricing";
+import {
+  getEffectiveUnitPrice,
+  getLineGrossTotal,
+} from "@/lib/commerce/multi-buy";
 import { validatePromo } from "@/app/api/checkout/promo/route";
 import {
   sendGuestAccountCreatedEmail,
@@ -43,15 +47,39 @@ export async function POST(req: NextRequest) {
       return errorResponse("Cart is empty", "EMPTY_CART");
     }
 
+    // Look up SKUs so buy-2 deal does not rely on client alone
+    const earlyProductIds = cartItems
+      .map((item: any) => item.id || item.product_id)
+      .filter(Boolean);
+    const skuLookup = await client.query(
+      `SELECT id::text AS id, sku FROM store_products WHERE id = ANY($1::uuid[])`,
+      [earlyProductIds],
+    );
+    const skuByProductId = new Map(
+      skuLookup.rows.map((row: { id: string; sku: string | null }) => [
+        String(row.id).toLowerCase(),
+        row.sku,
+      ]),
+    );
+
     // Enforce minimum order in base EUR (ignore converted client pricing)
     const merchandiseSubtotalEur = cartItems.reduce(
       (
         sum: number,
-        item: { base_price?: number; price?: number; quantity?: number },
+        item: {
+          id?: string;
+          product_id?: string;
+          base_price?: number;
+          price?: number;
+          quantity?: number;
+          sku?: string;
+        },
       ) => {
+        const productId = String(item.id || item.product_id || "").toLowerCase();
+        const sku = skuByProductId.get(productId) || item.sku;
         const unit = Number(item.base_price ?? item.price ?? 0);
         const qty = Number(item.quantity ?? 1);
-        return sum + unit * qty;
+        return sum + getLineGrossTotal({ sku, base_price: unit, quantity: qty });
       },
       0,
     );
@@ -419,7 +447,18 @@ export async function POST(req: NextRequest) {
     for (const item of normalizedItems) {
       const base_price = Number(item.base_price || 0);
       const quantity = Number(item.quantity || 1);
-      const itemGrossTotal = base_price * quantity;
+      const sku =
+        skuByProductId.get(String(item.id).toLowerCase()) || item.sku;
+      const effectiveUnit = getEffectiveUnitPrice({
+        sku,
+        base_price,
+        quantity,
+      });
+      const itemGrossTotal = getLineGrossTotal({
+        sku,
+        base_price,
+        quantity,
+      });
 
       // Find item category specific rule match
       const matchingRule = taxRules.find(
@@ -453,7 +492,7 @@ export async function POST(req: NextRequest) {
           order_id,
           item.id,
           quantity,
-          base_price,
+          effectiveUnit,
           Number(item.exchange_rate ?? 1.0), // Default safely to 1.0 if missing
           activeRate,
           extractedTaxAmount,

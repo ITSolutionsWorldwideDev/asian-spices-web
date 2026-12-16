@@ -11,6 +11,10 @@ import { useSession } from "next-auth/react";
 import { getProductPath } from "@/lib/catalog/product-path";
 import { stripHtml } from "@/lib/seo/product-metadata";
 import { resolveTaxRate } from "@/lib/commerce/tax";
+import {
+  getMultiBuyBadgeLabel,
+  isMultiBuySku,
+} from "@/lib/commerce/multi-buy";
 import { useGlobalStore } from "@/store/useGlobalStore";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
 import { useFlashSaleProductsQuery } from "@/tanstack-queries/products";
@@ -124,12 +128,20 @@ export default function FlashSaleProductCard({
         offBadge = `€${discountValue} OFF`;
       }
 
+      const minOffered =
+        p.min_offered_price != null && p.min_offered_price !== ""
+          ? Number(p.min_offered_price)
+          : null;
+
       return {
         id: p.id,
         title: p.name,
         weight: p.weight ? String(p.weight).trim() : null,
         image: resolveFlashSaleImage(p.image),
         oldPrice: basePrice,
+        // Country offer — used only for SKU15265 single-piece price match
+        min_offered_price:
+          minOffered != null && !Number.isNaN(minOffered) ? minOffered : null,
         sale_price: salePriceFromDb,
         discount_type: p.discount_type,
         discount_value: p.discount_value,
@@ -149,6 +161,7 @@ export default function FlashSaleProductCard({
         subcategory_slug: p.subcategory_slug,
         category_id: p.category_id,
         promo_code: p.promo_code,
+        sku: p.sku || undefined,
         // Keep catalog stock — the card uses this when adding to cart
         total_available_stock: Number(p.total_available_stock) || 0,
       };
@@ -265,6 +278,19 @@ export default function FlashSaleProductCard({
             }
           }
 
+          // SKU15265 only: single piece = country offer incl. VAT (same as product page)
+          if (
+            isMultiBuySku(item.sku) &&
+            taxRate != null &&
+            item.min_offered_price != null &&
+            Number(item.min_offered_price) > 0
+          ) {
+            realPrice = Number(
+              (Number(item.min_offered_price) * (1 + taxRate)).toFixed(2),
+            );
+            greenDbSale = 0;
+          }
+
           let badgeText = item.off;
           if (dtype === "fixed" && hasDiscountMeta) {
             const converted = discountValue * rate;
@@ -274,12 +300,18 @@ export default function FlashSaleProductCard({
                 : converted.toFixed(2);
             badgeText = `${symbol}${formatted} OFF`;
           }
+          // Simple badge for SKU15265 only — do not change price logic
+          const multiBuyBadge = getMultiBuyBadgeLabel(item.sku);
+          if (multiBuyBadge) {
+            badgeText = multiBuyBadge;
+          }
 
           const displayItem = {
             ...item,
             off: badgeText,
             base_price: realPrice ?? 0,
-            oldPrice: baseWithTax ?? 0,
+            // Only keep crossed-out price when there is a real sale save
+            oldPrice: greenDbSale > 0 ? (baseWithTax ?? 0) : (realPrice ?? 0),
             save:
               greenDbSale > 0
                 ? `${symbol}${(greenDbSale * rate).toFixed(2)}`
@@ -344,7 +376,7 @@ export default function FlashSaleProductCard({
                           {symbol}
                           {(realPrice * rate).toFixed(2)}
                         </span>
-                        {baseWithTax > realPrice && (
+                        {baseWithTax > realPrice && greenDbSale > 0 && (
                           <span className="text-xs font-medium text-gray-400 line-through sm:text-sm">
                             {symbol}
                             {(baseWithTax * rate).toFixed(2)}
@@ -415,7 +447,7 @@ export default function FlashSaleProductCard({
                         id: item.id,
                         title: item.title,
                         base_price: realPrice,
-                        oldPrice: baseWithTax,
+                        oldPrice: greenDbSale > 0 ? baseWithTax : realPrice,
                         discount_value: Number(item.discount_value || 0),
                         discount_type: item.discount_type,
                         image: item.image,
@@ -424,6 +456,7 @@ export default function FlashSaleProductCard({
                         subcategory_slug: item.subcategory_slug,
                         category_id: item.category_id,
                         promo_code: item.promo_code,
+                        sku: item.sku,
                         stock: item.total_available_stock,
                       },
                       isLoggedIn,

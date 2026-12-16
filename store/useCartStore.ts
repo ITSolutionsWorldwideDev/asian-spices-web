@@ -56,6 +56,7 @@ export const useCartStore = create<CartState>()(
               ? {
                   ...i,
                   quantity: i.quantity + addQty,
+                  ...(item.sku ? { sku: item.sku } : {}),
                   ...(stock !== undefined ? { stock } : {}),
                 }
               : i,

@@ -57,6 +57,7 @@ export async function GET(req: Request) {
           sci.product_id,
           sci.quantity,
           p.name AS title,
+          p.sku,
           p.slug,
           p.category_id::text AS category_id,
           sci.price::numeric AS base_price,

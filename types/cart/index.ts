@@ -6,6 +6,9 @@ export interface CartItem {
   quantity: number;
   image: string;
 
+  /** Needed for SKU15265 buy-2 deal */
+  sku?: string;
+
   slug?: string;
   category_id?: string;
   category_slug?: string;

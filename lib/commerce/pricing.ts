@@ -1,6 +1,7 @@
 // lib/pricing.ts
 
 import type { CartItem } from "@/types/cart";
+import { getLineGrossTotal } from "@/lib/commerce/multi-buy";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 
 export const FREE_SHIPPING_THRESHOLD = 29.95;
@@ -35,7 +36,11 @@ export function calculateTotals(
   const subtotal = cart.reduce((acc, item) => {
     const base_price = Number(item.base_price || 0);
     const quantity = Number(item.quantity || 1);
-    const itemGrossTotal = base_price * quantity;
+    const itemGrossTotal = getLineGrossTotal({
+      sku: item.sku,
+      base_price,
+      quantity,
+    });
 
     // category → global → 21% (only after tax rules have loaded)
     const activeRate = resolveTaxRate(taxRules, item.category_id, {

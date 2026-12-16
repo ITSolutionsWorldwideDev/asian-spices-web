@@ -17,6 +17,7 @@ import {
   FREE_SHIPPING_THRESHOLD,
   calculateRecipeLikeDiscountAmount,
 } from "@/lib/commerce/pricing";
+import { getLineGrossTotal } from "@/lib/commerce/multi-buy";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 
 interface Props {
@@ -101,8 +102,13 @@ export default function OrderSummary({
       totalOrderSavings += rawSave * itemQuantity;
     }
 
-    const itemTotalPrice = rate * (itemPrice * itemQuantity);
-    derivedSubtotal += itemPrice * itemQuantity;
+    const lineGross = getLineGrossTotal({
+      sku: item.sku,
+      base_price: itemPrice,
+      quantity: itemQuantity,
+    });
+    const itemTotalPrice = rate * lineGross;
+    derivedSubtotal += lineGross;
 
     let activeBadge = "";
     if (isProductDiscounted && originalPrice && originalPrice > itemPrice) {
@@ -222,7 +228,13 @@ export default function OrderSummary({
         {items.map((item) => {
           const itemPrice = Number(item.base_price || 0);
           const itemQuantity = Number(item.quantity || 1);
-          const itemTotalPrice = rate * (itemPrice * itemQuantity);
+          const itemTotalPrice =
+            rate *
+            getLineGrossTotal({
+              sku: item.sku,
+              base_price: itemPrice,
+              quantity: itemQuantity,
+            });
 
           // 1️⃣ Safe Discount & Cross-out Price Calculation Logic
           const originalPrice = item.oldPrice ? Number(item.oldPrice) : null;
@@ -544,7 +556,13 @@ export default function OrderSummary({
           // Safe conversions to numbers to completely prevent formatting crashes
           const itemPrice = Number(item.base_price || 0);
           const itemQuantity = Number(item.quantity || 1);
-          const itemTotalPrice = rate * (itemPrice * itemQuantity);
+          const itemTotalPrice =
+            rate *
+            getLineGrossTotal({
+              sku: item.sku,
+              base_price: itemPrice,
+              quantity: itemQuantity,
+            });
 
           return (
             <div key={item.id} className="flex gap-4">

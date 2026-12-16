@@ -20,6 +20,7 @@ import {
   MIN_ORDER_AMOUNT_EUR,
   FREE_SHIPPING_THRESHOLD,
 } from "@/lib/commerce/pricing";
+import { getLineGrossTotal } from "@/lib/commerce/multi-buy";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 
 const FALLBACK_IMAGE = "/images/placeholder.png";
@@ -127,7 +128,13 @@ export default function Cart() {
             }
 
             const singleItemTotal = rate * cleanPrice;
-            const lineCombinedTotal = rate * (cleanPrice * cleanQuantity);
+            const lineCombinedTotal =
+              rate *
+              getLineGrossTotal({
+                sku: item.sku,
+                base_price: cleanPrice,
+                quantity: cleanQuantity,
+              });
 
             // Same as checkout: category → global → 21% (after rules load)
             const rulePercent = taxRulesLoaded

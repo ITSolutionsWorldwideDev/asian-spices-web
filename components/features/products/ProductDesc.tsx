@@ -241,6 +241,7 @@ export default function ProductDesc({
         subcategory_slug: product.subcategory_slug,
         category_id: product.category_id,
         promo_code: product.promo_code,
+        sku: productSku || undefined,
         stock: stockCount,
       },
       isLoggedIn,

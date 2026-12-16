@@ -29,6 +29,7 @@ import {
   calculateRecipeLikeDiscountAmount,
   SHIPPING_OPTIONS,
 } from "@/lib/commerce/pricing";
+import { getLineGrossTotal } from "@/lib/commerce/multi-buy";
 import { useRecipeDiscountStore } from "@/store/useRecipeDiscountStore";
 import { toGa4Item, trackBeginCheckout } from "@/lib/seo/ecommerce";
 
@@ -187,7 +188,13 @@ export default function Checkout() {
     shippingMethod === "standard";
 
   const baseSubtotal = cart.reduce(
-    (acc, item) => acc + item.base_price * item.quantity,
+    (acc, item) =>
+      acc +
+      getLineGrossTotal({
+        sku: item.sku,
+        base_price: item.base_price,
+        quantity: item.quantity,
+      }),
     0,
   );
 

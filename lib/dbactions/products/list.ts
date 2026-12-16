@@ -1,4 +1,5 @@
 import { pool } from "@/core/db";
+import { MULTI_BUY_SKU } from "@/lib/commerce/multi-buy";
 import { toCleanImageUrl } from "@/lib/media/toCleanImageUrl";
 import { getOrSet } from "@/lib/redis/cache";
 import {
@@ -104,10 +105,19 @@ async function fetchProductsFromDb(
   `;
 
   if (saleOnly) {
+    // Keep existing sale rules; also include hardcoded multi-buy SKU (SKU15265)
+    index++;
+    values.push(MULTI_BUY_SKU);
     query += ` AND (
-      (p.discount_type IS NOT NULL AND p.discount_value::text != 'NaN' AND p.discount_value > 0)
-      OR (p.sale_price IS NOT NULL AND p.sale_price < p.base_price)
-    ) AND (p.promo_code IS NULL OR p.promo_code = '')`;
+      (
+        (
+          (p.discount_type IS NOT NULL AND p.discount_value::text != 'NaN' AND p.discount_value > 0)
+          OR (p.sale_price IS NOT NULL AND p.sale_price < p.base_price)
+        )
+        AND (p.promo_code IS NULL OR p.promo_code = '')
+      )
+      OR regexp_replace(COALESCE(p.sku, ''), '[^0-9]', '', 'g') = $${index}
+    )`;
   }
 
   // 🔹 Category

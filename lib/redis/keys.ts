@@ -1,7 +1,8 @@
 export const REDIS_KEYS = {
   // v2 = exclude inactive brands/categories/subcategories
   SHOP_CATEGORIES: "shop:categories:v2",
-  SALE_PRODUCTS: "sale:products",
+  // v2 = include SKU15265 multi-buy in flash sale
+  SALE_PRODUCTS: "sale:products:v2",
   /** Home SSR bundle (flash sale + categories + explore + recipes + reviews) */
   HOME_PAGE: "home:page",
   /** Home Explore → Shop by Categories → All (limit 10) */
@@ -54,9 +55,9 @@ export function saleProductsCacheKey(countryCode: string) {
   return `${REDIS_KEYS.SALE_PRODUCTS}:${countryCode.toUpperCase()}`;
 }
 
-/** Full home-page SSR payload for one country (v3 = active categories/subs only). */
+/** Full home-page SSR payload for one country (v4 = SKU15265 in flash sale). */
 export function homePageCacheKey(countryCode: string = "NL") {
-  return `${REDIS_KEYS.HOME_PAGE}:v3:${countryCode.toUpperCase()}`;
+  return `${REDIS_KEYS.HOME_PAGE}:v4:${countryCode.toUpperCase()}`;
 }
 
 /** Home Explore the Collection when "All" is selected (v2 includes total). */
