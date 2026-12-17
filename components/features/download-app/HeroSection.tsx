@@ -73,7 +73,9 @@ export default function HeroSection() {
             {/* Primary CTA (plain link text, not heading) */}
             <div className="mt-5">
               <a
-                href="#download-stores"
+                href="https://play.google.com/store/apps/details?id=online.asianspices.app"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center justify-center rounded-full bg-[#FFA51F] px-7 py-2.5 text-sm font-semibold text-zinc-950 shadow-md transition hover:bg-[#f2960d] active:scale-[0.98]"
               >
                 Download the App

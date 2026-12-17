@@ -64,6 +64,7 @@ export default function HomeFaqs() {
                       className="h-8 w-auto drop-shadow-lg sm:h-[52px] md:h-[60px] lg:h-11 xl:h-12"
                     />
                   </a>
+                  {/* App Store button commented out until iOS release
                   <a
                     href="https://play.google.com/store/apps/details?id=online.asianspices.app"
                     target="_blank"
@@ -78,6 +79,7 @@ export default function HomeFaqs() {
                       className="h-8 w-auto drop-shadow-lg sm:h-[52px] md:h-[60px] lg:h-11 xl:h-12"
                     />
                   </a>
+                  */}
                 </div>
               </div>
 

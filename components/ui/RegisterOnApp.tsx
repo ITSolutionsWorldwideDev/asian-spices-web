@@ -116,6 +116,7 @@ const RegisterOnApp: React.FC<RegisterOnAppProps> = ({ onSuccess }) => {
                 className="h-9 w-auto"
               />
             </a>
+            {/* App Store button commented out until iOS release
             <a
               href="https://play.google.com/store/apps/details?id=online.asianspices.app"
               target="_blank"
@@ -130,6 +131,7 @@ const RegisterOnApp: React.FC<RegisterOnAppProps> = ({ onSuccess }) => {
                 className="h-9 w-auto"
               />
             </a>
+            */}
           </div>
 
           {/* Email capture — stores interest in newsletter_subscribers, does not create an account */}

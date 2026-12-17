@@ -15,17 +15,7 @@ const APP_FAQS: FaqItem[] = [
     question: "Is the Asian Spices app free?",
     answer: (
       <>
-        Yes. The Asian Spices app is free to download on the{" "}
-        <a
-          href="https://play.google.com/store/apps/details?id=online.asianspices.app"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium underline"
-          style={{ color: "#F78B00" }}
-        >
-          App Store
-        </a>{" "}
-        and{" "}
+        Yes. The Asian Spices app is free to download on{" "}
         <a
           href="https://play.google.com/store/apps/details?id=online.asianspices.app"
           target="_blank"
@@ -43,17 +33,7 @@ const APP_FAQS: FaqItem[] = [
     question: "Where can I download the Asian Spices app?",
     answer: (
       <>
-        Download it from the{" "}
-        <a
-          href="https://play.google.com/store/apps/details?id=online.asianspices.app"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium underline"
-          style={{ color: "#F78B00" }}
-        >
-          App Store
-        </a>{" "}
-        for iPhone or from{" "}
+        Download it from{" "}
         <a
           href="https://play.google.com/store/apps/details?id=online.asianspices.app"
           target="_blank"
@@ -63,7 +43,7 @@ const APP_FAQS: FaqItem[] = [
         >
           Google Play
         </a>{" "}
-        for Android. Search for &quot;Asian Spices&quot; or use the buttons on
+        for Android. Search for &quot;Asian Spices&quot; or use the button on
         this page.
       </>
     ),

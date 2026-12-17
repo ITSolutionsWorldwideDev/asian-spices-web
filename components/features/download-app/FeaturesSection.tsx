@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { FaApple, FaBell, FaGift, FaShoppingCart } from "react-icons/fa";
+import { FaBell, FaGift, FaShoppingCart } from "react-icons/fa";
+// import { FaApple } from "react-icons/fa";
 import { LuChefHat } from "react-icons/lu";
 import { lobster } from "./fonts";
 
@@ -99,7 +100,7 @@ export default function FeaturesSection() {
             Download the Asian Spices App
           </h2>
           <p className="mt-1 text-xs text-white/95 sm:text-[13px]">
-            Available now on the App Store and Google Play. Free to download.
+            Available now on Google Play. Free to download.
           </p>
         </div>
 
@@ -145,6 +146,7 @@ export default function FeaturesSection() {
             </div>
           </a>
 
+          {/* App Store button commented out until iOS release
           <a
             href="https://play.google.com/store/apps/details?id=online.asianspices.app"
             target="_blank"
@@ -163,6 +165,7 @@ export default function FeaturesSection() {
               </span>
             </div>
           </a>
+          */}
         </div>
       </div>
 
