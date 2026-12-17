@@ -12,7 +12,7 @@ const HERO_HIGHLIGHTS = [
   {
     icon: FaTruck,
     line1: "Free delivery",
-    line2: "from €50",
+    line2: "from €29.95",
   },
   {
     icon: FaShoppingBasket,
@@ -22,7 +22,7 @@ const HERO_HIGHLIGHTS = [
   {
     icon: FaClock,
     line1: "Same-day dispatch",
-    line2: "before 11:00",
+    line2: "before 11:00 (business days)",
   },
   {
     icon: FaShieldAlt,
@@ -67,7 +67,7 @@ export default function HeroSection() {
               your phone. The Asian Spices app brings 1,700+ products from 100+
               brands, step-by-step recipes and app offers together in one place.
               Order in a few taps and get free delivery in the Netherlands on
-              orders from €50.
+              orders from €29.95.
             </p>
 
             {/* Primary CTA (plain link text, not heading) */}

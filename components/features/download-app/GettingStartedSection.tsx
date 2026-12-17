@@ -8,7 +8,7 @@ const STEPS = [
   {
     icon: LuDownload,
     title: "1. Download the App",
-    description: "Get the Asian Spices app from the App Store or Google Play.",
+    description: "Get the Asian Spices app from Google Play.",
   },
   {
     icon: FaUserCircle,
@@ -20,7 +20,7 @@ const STEPS = [
     icon: FaShoppingCart,
     title: "3. Start Shopping and Cooking",
     description:
-      "Browse groceries, save your favourites and explore recipes. Delivery is free on orders from €50.",
+      "Browse groceries, save your favourites and explore recipes. Delivery is free on orders from €29.95.",
   },
 ];
 
@@ -123,8 +123,8 @@ export default function GettingStartedSection() {
           ))}
         </div>
         <p className="mt-3 text-center text-xs text-zinc-500 sm:text-[13px]">
-          A quick look inside the Asian Spices app: home, categories, product
-          pages, recipes and order tracking.
+          A quick look inside the Asian Spices app: account signup, home screen,
+          categories, recipe sharing and order tracking.
         </p>
       </div>
     </section>

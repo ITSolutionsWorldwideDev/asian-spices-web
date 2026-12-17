@@ -57,9 +57,8 @@ const APP_FAQS: FaqItem[] = [
     question: "How much is delivery when I order in the app?",
     answer: (
       <>
-        Delivery in the Netherlands is free on orders from €50 (minimum order
-        €10). Below €50, shipping rates are calculated at checkout based on your
-        selected delivery speed. See our{" "}
+        Delivery in the Netherlands is free on orders from €29.95. Below that it
+        costs €6.95, and the minimum order is €10. See our{" "}
         <Link
           href="/shipping-info"
           className="font-medium underline"
@@ -89,6 +88,11 @@ const APP_FAQS: FaqItem[] = [
     question: "Are prices in the app the same as on the website?",
     answer:
       "Yes. Prices are the same as on the website, except for offers marked as app-only.",
+  },
+  {
+    question: "How do recipe rewards work?",
+    answer:
+      "Sign in to your account and upload or share approved recipes in the app to earn reward points. Current point rules and available rewards are shown directly inside the app.",
   },
 ];
 
