@@ -20,7 +20,30 @@ const STEPS = [
     icon: FaShoppingCart,
     title: "3. Start Shopping and Cooking",
     description:
-      "Browse groceries, save your favourites and explore recipes. Delivery is free on orders from €29.95.",
+      "Browse groceries, save your favourites and explore recipes. Delivery is free on orders from €50.",
+  },
+];
+
+const APP_SCREENS = [
+  {
+    src: "/assets/download-app/1.png",
+    alt: "Asian Spices app create account and easy login screen",
+  },
+  {
+    src: "/assets/download-app/2.png",
+    alt: "Asian Spices app home screen with categories and trending recipe reels",
+  },
+  {
+    src: "/assets/download-app/3.png",
+    alt: "Asian Spices app shop by categories menu",
+  },
+  {
+    src: "/assets/download-app/6.png",
+    alt: "Asian Spices app upload recipe reel screen",
+  },
+  {
+    src: "/assets/download-app/8.png",
+    alt: "Asian Spices app order tracking timeline screen",
   },
 ];
 
@@ -79,18 +102,25 @@ export default function GettingStartedSection() {
         </div>
       </div>
 
-      {/* App Screenshots Showcase */}
+      {/* App Screenshots Showcase — horizontal scrollable carousel on mobile, 5-column grid on desktop */}
       <div className="mt-10 sm:mt-12">
         <h2 className="sr-only">See the Asian Spices App in Action</h2>
-        <div className="w-full overflow-hidden rounded-2xl">
-          <Image
-            src="/assets/download-app/app-showcase.png"
-            alt="Asian Spices app home screen, categories, product pages, recipe reels, and order tracking"
-            width={1650}
-            height={550}
-            loading="lazy"
-            className="block h-auto w-full object-cover"
-          />
+        <div className="scrollbar-hide -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0 xl:gap-5">
+          {APP_SCREENS.map((screen) => (
+            <div
+              key={screen.src}
+              className="w-[235px] shrink-0 snap-center overflow-hidden rounded-2xl border border-zinc-100 bg-white shadow-sm sm:w-[260px] lg:w-full"
+            >
+              <Image
+                src={screen.src}
+                alt={screen.alt}
+                width={1080}
+                height={1920}
+                loading="lazy"
+                className="block h-auto w-full object-cover"
+              />
+            </div>
+          ))}
         </div>
         <p className="mt-3 text-center text-xs text-zinc-500 sm:text-[13px]">
           A quick look inside the Asian Spices app: home, categories, product

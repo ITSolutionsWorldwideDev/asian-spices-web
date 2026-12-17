@@ -12,7 +12,7 @@ const HERO_HIGHLIGHTS = [
   {
     icon: FaTruck,
     line1: "Free delivery",
-    line2: "from €29.95",
+    line2: "from €50",
   },
   {
     icon: FaShoppingBasket,
@@ -33,7 +33,7 @@ const HERO_HIGHLIGHTS = [
 
 export default function HeroSection() {
   return (
-    <section className="container mx-auto px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-8">
+    <section className="container mx-auto -mt-2 px-4 pt-0 pb-8 sm:-mt-2 sm:px-6 sm:pt-1 md:-mt-3 lg:mt-0 lg:px-8 lg:pt-4">
       <div className="relative overflow-hidden rounded-2xl shadow-[0_18px_45px_-12px_rgba(0,0,0,0.45)] sm:rounded-[24px]">
         {/* Decorative background banner image — loaded eagerly for hero */}
         <Image
@@ -67,7 +67,7 @@ export default function HeroSection() {
               your phone. The Asian Spices app brings 1,700+ products from 100+
               brands, step-by-step recipes and app offers together in one place.
               Order in a few taps and get free delivery in the Netherlands on
-              orders from €29.95.
+              orders from €50.
             </p>
 
             {/* Primary CTA (plain link text, not heading) */}

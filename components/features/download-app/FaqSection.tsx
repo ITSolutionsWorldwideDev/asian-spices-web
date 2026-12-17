@@ -57,8 +57,9 @@ const APP_FAQS: FaqItem[] = [
     question: "How much is delivery when I order in the app?",
     answer: (
       <>
-        Delivery in the Netherlands is free on orders from €29.95. Below that it
-        costs €6.95, and the minimum order is €10. See our{" "}
+        Delivery in the Netherlands is free on orders from €50 (minimum order
+        €10). Below €50, shipping rates are calculated at checkout based on your
+        selected delivery speed. See our{" "}
         <Link
           href="/shipping-info"
           className="font-medium underline"
@@ -73,12 +74,12 @@ const APP_FAQS: FaqItem[] = [
   {
     question: "When will my order arrive?",
     answer:
-      "Orders placed before 11:00 on a business day are dispatched the same day. Delivery takes 3 to 4 business days after dispatch.",
+      "Orders placed before 11:00 on a business day are dispatched the same day. Standard Shipping takes 1–3 business days, and Express Shipping takes 1–2 business days.",
   },
   {
     question: "Do you deliver outside the Netherlands?",
     answer:
-      "Not yet. Asian Spices currently delivers within the Netherlands only.",
+      "Currently we ship within the Netherlands and across supported European destinations shown at checkout (such as Belgium, Germany, France, and more).",
   },
   {
     question: "How do I pay in the app?",
