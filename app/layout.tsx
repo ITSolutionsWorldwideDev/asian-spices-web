@@ -75,20 +75,24 @@ export default async function RootLayout({
   // Overall store rating — shown on every page via LocalBusiness AggregateRating.
   // Product pages still emit a separate Product schema with that product's rating only.
   // Categories + currencies loaded here so Nav / CurrencyProvider can SSR without client fetch.
-  const [siteReviews, initialShopCategories, initialCurrencies] =
+  const [headerList, siteReviews, initialShopCategories, initialCurrencies] =
     await Promise.all([
+      headers(),
       getSiteReviewsSummary(),
       getShopCategories(),
       getCurrencies(),
     ]);
+  const pathname = headerList.get("x-pathname") || "/";
 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* GTM must be as high as possible in <head> for Search Console verification */}
         <GoogleTagManagerHead />
-        {/* Site-wide LocalBusiness + overall AggregateRating (schema.org) */}
-        <JsonLd data={getLocalBusinessJsonLd(siteReviews)} />
+        {/* Site-wide LocalBusiness + overall AggregateRating (omitted on /download-app since online-only app landing page) */}
+        {pathname !== "/download-app" && (
+          <JsonLd data={getLocalBusinessJsonLd(siteReviews)} />
+        )}
         {/* Meta Pixel Code */}
         <MetaPixelHead />
       </head>

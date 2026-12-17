@@ -374,3 +374,59 @@ export function getRecipeJsonLd(
 
   return json;
 }
+
+/** MobileApplication + BreadcrumbList JSON-LD for /download-app. */
+export function getDownloadAppJsonLd() {
+  const base = getSiteBaseUrl();
+  const pageUrl = `${base}/download-app`;
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "MobileApplication",
+        "@id": `${pageUrl}#app`,
+        name: SITE_NAME,
+        description:
+          "Shop Indian, Pakistani, Bangladeshi and Surinamese groceries and find recipes. Delivery in the Netherlands.",
+        url: pageUrl,
+        applicationCategory: "ShoppingApplication",
+        operatingSystem: "iOS, Android",
+        installUrl: [
+          "https://play.google.com/store/apps/details?id=online.asianspices.app",
+        ],
+        sameAs: [
+          "https://play.google.com/store/apps/details?id=online.asianspices.app",
+        ],
+        // TODO: Add Apple App Store URL to installUrl/sameAs once live on App Store
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "EUR",
+        },
+        publisher: {
+          "@type": "Organization",
+          name: SITE_NAME,
+          url: base,
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: `${base}/`,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Download the App",
+            item: pageUrl,
+          },
+        ],
+      },
+    ],
+  };
+}

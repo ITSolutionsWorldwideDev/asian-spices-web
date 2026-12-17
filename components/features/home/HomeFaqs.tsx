@@ -51,7 +51,7 @@ export default function HomeFaqs() {
                 </p>
                 <div className="mt-6 flex flex-wrap items-center gap-2 sm:mt-8 sm:flex-nowrap sm:gap-4 lg:gap-3 xl:gap-4">
                   <a
-                    href="https://play.google.com/store"
+                    href="https://play.google.com/store/apps/details?id=online.asianspices.app"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="sm:shrink-0 transition hover:scale-105 active:scale-95"
@@ -65,7 +65,7 @@ export default function HomeFaqs() {
                     />
                   </a>
                   <a
-                    href="https://www.apple.com/app-store/"
+                    href="https://play.google.com/store/apps/details?id=online.asianspices.app"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="sm:shrink-0 transition hover:scale-105 active:scale-95"
