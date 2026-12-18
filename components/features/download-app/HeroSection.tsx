@@ -21,8 +21,8 @@ const HERO_HIGHLIGHTS = [
   },
   {
     icon: FaClock,
-    line1: "Same-day dispatch",
-    line2: "before 11:00 (business days)",
+    line1: "Delivery within",
+    line2: "3 working days",
   },
   {
     icon: FaShieldAlt,
