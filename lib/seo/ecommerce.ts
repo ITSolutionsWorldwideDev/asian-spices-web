@@ -1,4 +1,9 @@
-import { trackMetaAddToCart } from "@/lib/seo/metaPixel";
+import {
+  trackMetaAddToCart,
+  trackMetaInitiateCheckout,
+  trackMetaPurchase,
+  trackMetaViewContent,
+} from "@/lib/seo/metaPixel";
 
 /** GA4 ecommerce events via GTM dataLayer (EUR — matches checkout/order totals). */
 
@@ -71,6 +76,14 @@ export function trackViewItem(item: Ga4Item, currency = DEFAULT_CURRENCY) {
     value: itemsValue([item]),
     items: [item],
   });
+
+  trackMetaViewContent({
+    id: item.item_id,
+    name: item.item_name,
+    category: item.item_category,
+    price: item.price,
+    currency,
+  });
 }
 
 export function trackAddToCart(item: Ga4Item, currency = DEFAULT_CURRENCY) {
@@ -102,6 +115,15 @@ export function trackBeginCheckout(
     items,
     ...(coupon ? { coupon } : {}),
   });
+
+  trackMetaInitiateCheckout(
+    items.map((item) => ({
+      id: item.item_id,
+      price: item.price,
+      quantity: item.quantity,
+    })),
+    currency,
+  );
 }
 
 export function trackPurchase(params: {
@@ -144,5 +166,16 @@ export function trackPurchase(params: {
       : {}),
     ...(coupon ? { coupon } : {}),
     items,
+  });
+
+  trackMetaPurchase({
+    transactionId,
+    value,
+    currency,
+    items: items.map((item) => ({
+      id: item.item_id,
+      price: item.price,
+      quantity: item.quantity,
+    })),
   });
 }

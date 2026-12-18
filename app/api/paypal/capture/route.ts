@@ -9,6 +9,10 @@ import {
 } from "@/core/order-routing";
 import { sendOrderConfirmationEmail } from "@/core/email-templates";
 import { syncPaidOrderToOdoo } from "@/core/odoo/syncOrder";
+import {
+  extractMetaBrowserSignals,
+  sendMetaPurchaseEventForOrder,
+} from "@/core/meta/conversionsApi";
 
 const PAYPAL_API =
   process.env.PAYPAL_ENV === "production"
@@ -106,7 +110,12 @@ export async function POST(req: NextRequest) {
         const orderDetails = await orderDetailsRes.json();
 
         if (orderDetails?.status === "COMPLETED") {
-          await markPayPalOrderPaid(orderId, paypalOrderId);
+          await markPayPalOrderPaid(
+            orderId,
+            paypalOrderId,
+            undefined,
+            extractMetaBrowserSignals(req),
+          );
           return NextResponse.json({
             success: true,
             status: "COMPLETED",
@@ -142,7 +151,12 @@ export async function POST(req: NextRequest) {
     const status = captureData?.status;
 
     if (status === "COMPLETED") {
-      await markPayPalOrderPaid(orderId, paypalOrderId, captureId);
+      await markPayPalOrderPaid(
+        orderId,
+        paypalOrderId,
+        captureId,
+        extractMetaBrowserSignals(req),
+      );
     }
 
     return NextResponse.json({
@@ -164,6 +178,7 @@ async function markPayPalOrderPaid(
   orderId: string,
   paypalOrderId: string,
   captureId?: string,
+  browserSignals?: ReturnType<typeof extractMetaBrowserSignals>,
 ) {
   const client = await pool.connect();
   let shouldSendEmail = false;
@@ -214,6 +229,10 @@ async function markPayPalOrderPaid(
 
     await syncPaidOrderToOdoo(orderId).catch((err) =>
       console.error("[Odoo Sync Error]:", err)
+    );
+
+    await sendMetaPurchaseEventForOrder(orderId, browserSignals).catch((err) =>
+      console.error("[Meta CAPI Purchase Error PayPal Capture]:", err),
     );
   }
 }

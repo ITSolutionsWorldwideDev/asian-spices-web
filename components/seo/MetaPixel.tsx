@@ -1,6 +1,6 @@
 // components/MetaPixel.tsx
 
-const PIXEL_ID = "887022111071380";
+const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "887022111071380";
 
 export function MetaPixelHead() {
   return (

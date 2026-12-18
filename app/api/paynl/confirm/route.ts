@@ -10,6 +10,10 @@ import {
 
 import { sendOrderConfirmationEmail } from "@/core/email-templates";
 import { syncPaidOrderToOdoo } from "@/core/odoo/syncOrder";
+import {
+  extractMetaBrowserSignals,
+  sendMetaPurchaseEventForOrder,
+} from "@/core/meta/conversionsApi";
 
 export async function POST(req: NextRequest) {
   try {
@@ -91,6 +95,13 @@ export async function POST(req: NextRequest) {
 
           await syncPaidOrderToOdoo(orderId).catch((err) =>
             console.error("[Odoo Sync Error]:", err)
+          );
+
+          await sendMetaPurchaseEventForOrder(
+            orderId,
+            extractMetaBrowserSignals(req),
+          ).catch((err) =>
+            console.error("[Meta CAPI Purchase Error PayNL Confirm]:", err),
           );
         }
 

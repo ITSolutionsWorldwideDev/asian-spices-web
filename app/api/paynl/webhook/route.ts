@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/core/db";
 import { assignNextStore } from "@/core/order-routing";
 import { sendOrderConfirmationEmail } from "@/core/email-templates";
+import { sendMetaPurchaseEventForOrder } from "@/core/meta/conversionsApi";
 
 const PAYNL_API_TOKEN = process.env.PAYNL_API_TOKEN;
 
@@ -145,6 +146,10 @@ async function handlePaynlNotification(req: NextRequest) {
       } catch (emailErr) {
         console.error("[Email Trigger Error PayNL Webhook]:", emailErr);
       }
+
+      await sendMetaPurchaseEventForOrder(confirmedOrderId).catch((err) =>
+        console.error("[Meta CAPI Purchase Error PayNL Webhook]:", err),
+      );
     }
   } else if (paymentStatus === "failed" && reference) {
     try {

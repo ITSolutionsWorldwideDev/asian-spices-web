@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/core/db";
 import { assignNextStore, logOrderEvent, ORDER_EVENTS } from "@/core/order-routing";
 import { sendOrderConfirmationEmail } from "@/core/email-templates";
+import { sendMetaPurchaseEventForOrder } from "@/core/meta/conversionsApi";
 
 // PayPal Webhook verification endpoint
 const PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID;
@@ -129,6 +130,10 @@ export async function POST(req: NextRequest) {
         } catch (emailErr) {
           console.error("[Email Trigger Error PayPal Webhook]:", emailErr);
         }
+
+        await sendMetaPurchaseEventForOrder(confirmedOrderId).catch((err) =>
+          console.error("[Meta CAPI Purchase Error PayPal Webhook]:", err),
+        );
       }
 
       /* 
