@@ -85,11 +85,6 @@ export default async function RootLayout({
   return (
     <html lang="en-NL" suppressHydrationWarning>
       <head>
-        {/* Meta Business Domain Verification */}
-        <meta
-          name="facebook-domain-verification"
-          content="5wzrgjge7hwhr73wwo80tlerke6fc4"
-        />
         {/* GTM must be as high as possible in <head> for Search Console verification */}
         <GoogleTagManagerHead />
         {/* Site-wide LocalBusiness + overall AggregateRating (schema.org) */}
