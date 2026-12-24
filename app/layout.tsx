@@ -15,6 +15,7 @@ import GoogleTagManager, {
 import { MetaPixelHead, MetaPixelBody } from "@/components/seo/MetaPixel";
 import CountryChangeModal from "@/components/ui/CountryChangeModal";
 import CartToast from "@/components/ui/CartToast";
+import HolidayNoticeModal from "@/components/ui/HolidayNoticeModal";
 import { getSiteBaseUrl } from "@/lib/seo/sitemap-urls";
 import { getLocalBusinessJsonLd } from "@/lib/seo/schema";
 import { getSiteReviewsSummary } from "@/lib/dbactions/products";
@@ -106,6 +107,7 @@ export default async function RootLayout({
           {/* Shared footer — hidden on auth/cart/checkout and other no-footer routes */}
           <ConditionalFooter />
           <CountryChangeModal />
+          <HolidayNoticeModal />
           <CartToast />
         </Providers>
       </body>
