@@ -126,6 +126,22 @@ export function trackBeginCheckout(
   );
 }
 
+export function trackAddPaymentInfo(
+  items: Ga4Item[],
+  paymentType: string,
+  currency = DEFAULT_CURRENCY,
+  coupon?: string,
+) {
+  if (!items.length) return;
+  pushEcommerce("add_payment_info", {
+    currency,
+    value: itemsValue(items),
+    items,
+    ...(coupon ? { coupon } : {}),
+    ...(paymentType ? { payment_type: paymentType } : {}),
+  } as EcommercePayload & { payment_type?: string });
+}
+
 export function trackPurchase(params: {
   transactionId: string;
   value: number;
@@ -147,13 +163,14 @@ export function trackPurchase(params: {
 
   if (!transactionId || !items.length) return;
 
-  // Avoid duplicate purchase hits on success-page remount / polling
+  // Avoid duplicate purchase hits across refreshes, tabs, or reopened success URLs on this browser
   try {
     const key = `gtm_purchase_${transactionId}`;
-    if (sessionStorage.getItem(key)) return;
+    if (sessionStorage.getItem(key) || localStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
+    localStorage.setItem(key, "1");
   } catch {
-    // sessionStorage may be unavailable; still fire once per call site via ref
+    // storage may be unavailable; still fire once per call site via ref
   }
 
   pushEcommerce("purchase", {

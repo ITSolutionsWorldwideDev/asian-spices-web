@@ -76,18 +76,31 @@ export default async function RootLayout({
   // Overall store rating — shown on every page via LocalBusiness AggregateRating.
   // Product pages still emit a separate Product schema with that product's rating only.
   // Categories + currencies loaded here so Nav / CurrencyProvider can SSR without client fetch.
-  const [siteReviews, initialShopCategories, initialCurrencies] =
+  const [headerList, siteReviews, initialShopCategories, initialCurrencies] =
     await Promise.all([
+      headers(),
       getSiteReviewsSummary(),
       getShopCategories(),
       getCurrencies(),
     ]);
 
+  // Only load production GA4/GTM tags on the live domain so dev/localhost test orders cannot pollute transaction_id stats
+  const requestHost = (
+    headerList.get("x-forwarded-host") ||
+    headerList.get("host") ||
+    ""
+  )
+    .split(":")[0]
+    .toLowerCase();
+  const isProdAnalyticsHost =
+    requestHost === "www.asianspices.online" ||
+    requestHost === "asianspices.online";
+
   return (
     <html lang="en-NL" suppressHydrationWarning>
       <head>
         {/* GTM must be as high as possible in <head> for Search Console verification */}
-        <GoogleTagManagerHead />
+        {isProdAnalyticsHost && <GoogleTagManagerHead />}
         {/* Site-wide LocalBusiness + overall AggregateRating (schema.org) */}
         <JsonLd data={getLocalBusinessJsonLd(siteReviews)} />
         {/* Meta Pixel Code */}
@@ -95,10 +108,10 @@ export default async function RootLayout({
       </head>
       <body>
         {/* GTM noscript must be immediately after opening <body> */}
-        <GoogleTagManagerBody />
+        {isProdAnalyticsHost && <GoogleTagManagerBody />}
         <MetaPixelBody />
 
-        <GoogleTagManager />
+        {isProdAnalyticsHost && <GoogleTagManager />}
 
         <Providers initialCurrencies={initialCurrencies}>
           <GlobalLoader />
@@ -107,7 +120,6 @@ export default async function RootLayout({
           {/* Shared footer — hidden on auth/cart/checkout and other no-footer routes */}
           <ConditionalFooter />
           <CountryChangeModal />
-          <HolidayNoticeModal />
           <CartToast />
         </Providers>
       </body>

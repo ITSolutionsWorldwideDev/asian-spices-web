@@ -31,7 +31,11 @@ import {
 } from "@/lib/commerce/pricing";
 import { getLineGrossTotal } from "@/lib/commerce/multi-buy";
 import { useRecipeDiscountStore } from "@/store/useRecipeDiscountStore";
-import { toGa4Item, trackBeginCheckout } from "@/lib/seo/ecommerce";
+import {
+  toGa4Item,
+  trackAddPaymentInfo,
+  trackBeginCheckout,
+} from "@/lib/seo/ecommerce";
 
 export type CheckoutData = {
   email: string;
@@ -174,7 +178,6 @@ export default function Checkout() {
     },
     [setSelectedCountry],
   );
-  console.log(formData, "formData");
 
   const selectedOption = availableShippingOptions.find(
     (opt: any) =>
@@ -262,6 +265,27 @@ export default function Checkout() {
 
   const userIdentifier = session?.user?.email || (session?.user as any)?.id;
   const lastLoadedUserRef = useRef<string | null>(null);
+  const beginCheckoutTrackedRef = useRef(false);
+
+  // Fire GA4 begin_checkout + Meta InitiateCheckout once when checkout loads with items
+  useEffect(() => {
+    if (beginCheckoutTrackedRef.current || cart.length === 0) return;
+    beginCheckoutTrackedRef.current = true;
+
+    trackBeginCheckout(
+      cart.map((item) =>
+        toGa4Item({
+          id: item.id,
+          name: item.title,
+          category: item.category_slug,
+          price: Number(item.base_price) || 0,
+          quantity: item.quantity,
+        }),
+      ),
+      "EUR",
+      appliedPromo?.code,
+    );
+  }, [cart, appliedPromo?.code]);
 
   useEffect(() => {
     if (!userIdentifier) {
@@ -487,6 +511,22 @@ export default function Checkout() {
         try {
           sessionStorage.setItem("pendingCheckoutOrderId", String(orderId));
         } catch {}
+
+        trackAddPaymentInfo(
+          cart.map((item) =>
+            toGa4Item({
+              id: item.id,
+              name: item.title,
+              category: item.category_slug,
+              price: Number(item.base_price) || 0,
+              quantity: item.quantity,
+            }),
+          ),
+          method,
+          "EUR",
+          appliedPromo?.code,
+        );
+
         // Redirect user to payment gateway
         window.location.href = data.redirectUrl;
       }

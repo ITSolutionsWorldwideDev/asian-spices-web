@@ -37,6 +37,7 @@ export default function CheckoutStatus({ orderId }: { orderId: string }) {
   const [loading, setLoading] = useState(true);
 
   const isInitialFetch = useRef(true);
+  const claimedOrderIdRef = useRef<string | null>(null);
 
   const { show, hide } = useLoaderStore();
   const { clearCart } = useCartStore();
@@ -87,31 +88,59 @@ export default function CheckoutStatus({ orderId }: { orderId: string }) {
   }, []);
 
   useEffect(() => {
-    if (order?.payment_status === "paid") {
-      clearCart();
+    if (order?.payment_status !== "paid" || !order?.id) return;
 
-      const items = (order.cart_items || [])
-        .filter((item: any) => item?.id && item?.title)
-        .map((item: any) =>
-          toGa4Item({
-            id: item.id,
-            name: item.title,
-            category: item.category_slug,
-            price: Number(item.price) || 0,
-            quantity: Number(item.quantity) || 1,
-          }),
-        );
+    clearCart();
 
-      if (items.length > 0) {
-        trackPurchase({
-          transactionId: order.order_number || order.id,
-          value: Number(order.total_amount) || 0,
-          tax: Number(order.tax_amount) || 0,
-          shipping: Number(order.shipping_amount) || 0,
-          items,
+    if (claimedOrderIdRef.current === order.id) return;
+    claimedOrderIdRef.current = order.id;
+
+    const items = (order.cart_items || [])
+      .filter((item: any) => item?.id && item?.title)
+      .map((item: any) =>
+        toGa4Item({
+          id: item.id,
+          name: item.title,
+          category: item.category_slug,
+          price: Number(item.price) || 0,
+          quantity: Number(item.quantity) || 1,
+        }),
+      );
+
+    if (items.length === 0) return;
+
+    const firePurchaseIfUnclaimed = async () => {
+      let shouldTrack = true;
+
+      try {
+        const res = await fetch("/api/orders/claim-ga", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: order.id }),
         });
+
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data && data.shouldTrack === false) {
+            shouldTrack = false;
+          }
+        }
+      } catch {
+        // Network failure falls back to browser localStorage/sessionStorage guard in trackPurchase
       }
-    }
+
+      if (!shouldTrack) return;
+
+      trackPurchase({
+        transactionId: order.order_number || order.id,
+        value: Number(order.total_amount) || 0,
+        tax: Number(order.tax_amount) || 0,
+        shipping: Number(order.shipping_amount) || 0,
+        items,
+      });
+    };
+
+    firePurchaseIfUnclaimed();
   }, [order?.payment_status, order, clearCart]);
 
   if (loading) {
