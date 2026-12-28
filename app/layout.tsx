@@ -83,6 +83,7 @@ export default async function RootLayout({
       getShopCategories(),
       getCurrencies(),
     ]);
+  const pathname = headerList.get("x-pathname") || "/";
 
   // Only load production GA4/GTM tags on the live domain so dev/localhost test orders cannot pollute transaction_id stats
   const requestHost = (
@@ -100,9 +101,11 @@ export default async function RootLayout({
     <html lang="en-NL" suppressHydrationWarning>
       <head>
         {/* GTM must be as high as possible in <head> for Search Console verification */}
-        {isProdAnalyticsHost && <GoogleTagManagerHead />}
-        {/* Site-wide LocalBusiness + overall AggregateRating (schema.org) */}
-        <JsonLd data={getLocalBusinessJsonLd(siteReviews)} />
+        <GoogleTagManagerHead />
+        {/* Site-wide LocalBusiness + overall AggregateRating (omitted on /download-app since online-only app landing page) */}
+        {pathname !== "/download-app" && (
+          <JsonLd data={getLocalBusinessJsonLd(siteReviews)} />
+        )}
         {/* Meta Pixel Code */}
         <MetaPixelHead />
       </head>

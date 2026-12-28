@@ -51,7 +51,7 @@ export default function HomeFaqs() {
                 </p>
                 <div className="mt-6 flex flex-wrap items-center gap-2 sm:mt-8 sm:flex-nowrap sm:gap-4 lg:gap-3 xl:gap-4">
                   <a
-                    href="https://play.google.com/store"
+                    href="https://play.google.com/store/apps/details?id=online.asianspices.app"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="sm:shrink-0 transition hover:scale-105 active:scale-95"
@@ -64,8 +64,9 @@ export default function HomeFaqs() {
                       className="h-8 w-auto drop-shadow-lg sm:h-[52px] md:h-[60px] lg:h-11 xl:h-12"
                     />
                   </a>
+                  {/* App Store button commented out until iOS release
                   <a
-                    href="https://www.apple.com/app-store/"
+                    href="https://play.google.com/store/apps/details?id=online.asianspices.app"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="sm:shrink-0 transition hover:scale-105 active:scale-95"
@@ -78,6 +79,7 @@ export default function HomeFaqs() {
                       className="h-8 w-auto drop-shadow-lg sm:h-[52px] md:h-[60px] lg:h-11 xl:h-12"
                     />
                   </a>
+                  */}
                 </div>
               </div>
 

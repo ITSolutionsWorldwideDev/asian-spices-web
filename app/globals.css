@@ -244,6 +244,12 @@ a font,
 [role="button"] font {
   pointer-events: none;
 }
+/* Re-enable clicks on links/buttons nested inside an outer Google Translate <font> wrapper */
+font a,
+font button,
+font [role="button"] {
+  pointer-events: auto !important;
+}
 
 /* Hide scrollbars while allowing touch/mouse wheel scrolling */
 .scrollbar-hide::-webkit-scrollbar {

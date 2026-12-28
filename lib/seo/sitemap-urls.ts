@@ -27,6 +27,7 @@ const STATIC_PATHS: { path: string; changePriority?: "high" | "medium" | "low" }
   { path: "/cookies", changePriority: "low" },
   { path: "/partner-registration", changePriority: "medium" },
   { path: "/partnerplatform", changePriority: "medium" },
+  { path: "/download-app", changePriority: "medium" },
   { path: "/foods-beverages", changePriority: "medium" },
   { path: "/kitchen-appliances", changePriority: "medium" },
   ...Object.keys(slugContent).map((slug) => ({

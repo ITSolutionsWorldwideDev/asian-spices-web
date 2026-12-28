@@ -45,6 +45,7 @@ const QUICK_LINKS = [
   { label: "About Us", href: "/about-us" },
   { label: "Our Products", href: "/products" },
   { label: "Recipes", href: "/recipes" },
+  { label: "Download App", href: "/download-app" },
   // { label: "Blog", href: "/recipes" },
   { label: "Contact", href: "/contact-us" },
 ] as const;

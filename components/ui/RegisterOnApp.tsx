@@ -103,7 +103,7 @@ const RegisterOnApp: React.FC<RegisterOnAppProps> = ({ onSuccess }) => {
           {/* Store Links */}
           <div className="flex items-center justify-center space-x-3 md:justify-start mb-6 w-full">
             <a
-              href="https://play.google.com/store"
+              href="https://play.google.com/store/apps/details?id=online.asianspices.app"
               target="_blank"
               rel="noopener noreferrer"
               className="transition transform hover:scale-105 active:scale-95"
@@ -116,8 +116,9 @@ const RegisterOnApp: React.FC<RegisterOnAppProps> = ({ onSuccess }) => {
                 className="h-9 w-auto"
               />
             </a>
+            {/* App Store button commented out until iOS release
             <a
-              href="https://www.apple.com/app-store/"
+              href="https://play.google.com/store/apps/details?id=online.asianspices.app"
               target="_blank"
               rel="noopener noreferrer"
               className="transition transform hover:scale-105 active:scale-95"
@@ -130,6 +131,7 @@ const RegisterOnApp: React.FC<RegisterOnAppProps> = ({ onSuccess }) => {
                 className="h-9 w-auto"
               />
             </a>
+            */}
           </div>
 
           {/* Email capture — stores interest in newsletter_subscribers, does not create an account */}
@@ -248,7 +250,7 @@ const RegisterOnApp: React.FC = () => {
 
           <div className="flex items-center justify-center space-x-4 lg:justify-start mb-8 w-full">
             <a
-              href="https://play.google.com/store"
+              href="https://play.google.com/store/apps/details?id=online.asianspices.app"
               target="_blank"
               rel="noopener noreferrer"
               className="transition transform hover:scale-105 active:scale-95"
@@ -262,7 +264,7 @@ const RegisterOnApp: React.FC = () => {
               />
             </a>
             <a
-              href="https://www.apple.com/app-store/"
+              href="https://play.google.com/store/apps/details?id=online.asianspices.app"
               target="_blank"
               rel="noopener noreferrer"
               className="transition transform hover:scale-105 active:scale-95"
