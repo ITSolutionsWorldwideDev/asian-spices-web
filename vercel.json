@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/odoo-credit-notes",
+      "schedule": "0 */2 * * *"
+    }
+  ]
+}

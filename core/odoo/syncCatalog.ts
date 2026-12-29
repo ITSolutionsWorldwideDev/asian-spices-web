@@ -133,3 +133,101 @@ export async function syncOdooCatalogToDatabase() {
     categoriesCount: catMap.size,
   };
 }
+
+/** Parse store_products.weight strings (e.g. "2 kg", "200 g", "2 x 100g") into numeric kg for Odoo. */
+function parseWeightToKg(raw: unknown): number | null {
+  if (!raw) return null;
+  const s = String(raw).trim().toLowerCase().replace(/,/g, ".");
+
+  const multiMatch = s.match(
+    /^(\d+(?:\.\d+)?)\s*[x*×]\s*(\d+(?:\.\d+)?)\s*(kg|kilo|g|gr|gram|grams|mg|ml|l|ltr|liter|litre)s?$/i,
+  );
+  if (multiMatch) {
+    const qty = Number(multiMatch[1]);
+    const val = Number(multiMatch[2]);
+    const unit = multiMatch[3].toLowerCase();
+    const factor =
+      unit.startsWith("kg") || unit === "kilo" || unit.startsWith("l")
+        ? 1
+        : unit === "mg"
+          ? 0.000001
+          : 0.001;
+    return Number((qty * val * factor).toFixed(4));
+  }
+
+  const match = s.match(
+    /^(\d+(?:\.\d+)?)\s*(kg|kilo|kgs|g|gr|gm|gms|gram|grams|mg|ml|l|ltr|ltrs|liter|liters|litre|litres)?$/i,
+  );
+  if (!match) return null;
+
+  const num = Number(match[1]);
+  if (!Number.isFinite(num) || num <= 0) return null;
+
+  const unit = (match[2] || "kg").toLowerCase();
+  if (unit.startsWith("kg") || unit === "kilo" || unit.startsWith("l")) {
+    return Number(num.toFixed(4));
+  }
+  if (unit === "mg") return Number((num / 1_000_000).toFixed(6));
+  return Number((num / 1000).toFixed(4));
+}
+
+/** Sync parsed numeric weights from store_products into Odoo product.product.weight (matched by SKU). */
+export async function syncProductWeightsToOdoo() {
+  const dbProds = await pool.query<{ sku: string; weight: string }>(
+    `SELECT sku, weight
+     FROM store_products
+     WHERE sku IS NOT NULL AND TRIM(sku) != ''
+       AND weight IS NOT NULL AND TRIM(weight) != ''`,
+  );
+
+  const skuToWeight = new Map<string, number>();
+  let unparsedCount = 0;
+
+  for (const row of dbProds.rows) {
+    const kg = parseWeightToKg(row.weight);
+    if (kg === null) unparsedCount++;
+    else skuToWeight.set(row.sku.trim(), kg);
+  }
+
+  const odooProds = await odooExecute<
+    Array<{ id: number; default_code: string | false; weight?: number }>
+  >("product.product", "search_read", [[["default_code", "!=", false]]], {
+    fields: ["id", "default_code", "weight"],
+    limit: 5000,
+  });
+
+  // Group product IDs sharing the same weight so we minimize Odoo RPC writes
+  const batches = new Map<number, number[]>();
+  let matched = 0;
+  let alreadyEqual = 0;
+
+  for (const p of odooProds) {
+    const sku = String(p.default_code || "").trim();
+    const targetKg = skuToWeight.get(sku);
+    if (targetKg == null) continue;
+    matched++;
+
+    if (Math.abs(Number(p.weight || 0) - targetKg) < 0.0001) {
+      alreadyEqual++;
+      continue;
+    }
+
+    const list = batches.get(targetKg) || [];
+    list.push(p.id);
+    batches.set(targetKg, list);
+  }
+
+  let updated = 0;
+  for (const [weightKg, ids] of batches.entries()) {
+    await odooExecute("product.product", "write", [ids, { weight: weightKg }]);
+    updated += ids.length;
+  }
+
+  return {
+    parsedSkus: skuToWeight.size,
+    unparsedCount,
+    matchedInOdoo: matched,
+    alreadyEqual,
+    updated,
+  };
+}

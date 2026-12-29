@@ -63,6 +63,51 @@ async function getEurPricelistId(
   }
 }
 
+/** Convert DB tax_rate (e.g. 0.09, 0.21, or 9, 21) into Odoo percentage (9 or 21). */
+function resolveOdooTaxPercent(rawRate: unknown): number {
+  const numeric = Number(rawRate || 0);
+  if (!numeric || numeric <= 0) return 9;
+  const percent = numeric < 1 ? numeric * 100 : numeric;
+  return percent >= 15 ? 21 : 9;
+}
+
+/** Create an invoice from a confirmed sale.order using Odoo 20's public wizard (private _create_invoices is blocked via RPC). */
+async function createInvoiceFromSaleOrder(
+  odooOrderId: number,
+  odooContext: Record<string, unknown>,
+): Promise<number | null> {
+  const wizardCtx = {
+    ...odooContext,
+    active_model: "sale.order",
+    active_ids: [odooOrderId],
+    active_id: odooOrderId,
+  };
+
+  const wizardId = await odooExecute<number>(
+    "sale.advance.payment.inv",
+    "create",
+    [{ advance_payment_method: "delivered" }],
+    { context: wizardCtx },
+  );
+
+  await odooExecute(
+    "sale.advance.payment.inv",
+    "create_invoices",
+    [[wizardId]],
+    { context: wizardCtx },
+  );
+
+  const orders = await odooExecute<Array<{ invoice_ids?: number[] }>>(
+    "sale.order",
+    "read",
+    [[odooOrderId]],
+    { fields: ["invoice_ids"], context: odooContext },
+  );
+
+  const invoiceIds = orders?.[0]?.invoice_ids;
+  return invoiceIds?.length ? invoiceIds[invoiceIds.length - 1] : null;
+}
+
 async function getOdooSalesTaxId(
   taxRatePercent: number,
   companyId: number | null
@@ -147,7 +192,10 @@ async function sendOdooInvoiceEmail(
   }
 }
 
-export async function syncPaidOrderToOdoo(orderId: string) {
+export async function syncPaidOrderToOdoo(
+  orderId: string,
+  options?: { skipCustomerEmail?: boolean },
+) {
   const orderRes = await pool.query(
     `SELECT o.*, s.name AS store_name
      FROM store_orders o
@@ -184,7 +232,7 @@ export async function syncPaidOrderToOdoo(orderId: string) {
   const partnerId = await syncCustomerToOdoo(order.customer_id);
 
   const itemsRes = await pool.query(
-    `SELECT oi.*, p.name AS product_name, p.sku AS product_sku
+    `SELECT oi.*, p.name AS product_name, p.sku AS product_sku, p.weight AS product_weight
      FROM store_order_items oi
      LEFT JOIN store_products p ON p.id = oi.product_id
      WHERE oi.order_id = $1`,
@@ -192,11 +240,18 @@ export async function syncPaidOrderToOdoo(orderId: string) {
   );
 
   const orderLines: unknown[] = [];
+  const lineMetadata: Array<{ weight: string | false; destination: string | false }> = [];
 
   for (const item of itemsRes.rows) {
-    const unitPriceExclVat = Number(item.price);
-    const taxRate = Number(item.tax_rate || 0);
-    const taxId = await getOdooSalesTaxId(taxRate, companyId);
+    // DB prices are tax-inclusive and tax_rate is stored as decimal (e.g. 0.09, 0.21)
+    const taxPercent = resolveOdooTaxPercent(item.tax_rate);
+    const dbTaxDecimal = Number(item.tax_rate || 0) > 0 && Number(item.tax_rate) < 1
+      ? Number(item.tax_rate)
+      : taxPercent / 100;
+    const unitPriceExclVat = Number(
+      (Number(item.price || 0) / (1 + dbTaxDecimal)).toFixed(4),
+    );
+    const taxId = await getOdooSalesTaxId(taxPercent, companyId);
 
     // Look up Odoo product by SKU from bulk imported POS catalog
     let odooProductId: number | null = null;
@@ -217,8 +272,9 @@ export async function syncPaidOrderToOdoo(orderId: string) {
       }
     }
 
+    const lineName = item.product_name || `Product (${item.product_id})`;
     const lineData: Record<string, unknown> = {
-      name: item.product_name || `Product (${item.product_id})`,
+      name: lineName,
       product_uom_qty: Number(item.quantity),
       qty_delivered: Number(item.quantity),
       price_unit: unitPriceExclVat,
@@ -230,22 +286,31 @@ export async function syncPaidOrderToOdoo(orderId: string) {
     }
 
     orderLines.push([0, 0, lineData]);
+    const itemWeight =
+      item.product_weight ||
+      (order.weight ? `${order.weight}kg` : false);
+    lineMetadata.push({
+      weight: itemWeight ? String(itemWeight) : false,
+      destination: order.shipping_city ? String(order.shipping_city) : false,
+    });
   }
 
   const shippingAmount = Number(order.shipping_amount || 0);
   if (shippingAmount > 0) {
     const standardVatId = await getOdooSalesTaxId(21, companyId);
+    const shippingExclVat = Number((shippingAmount / 1.21).toFixed(4));
     orderLines.push([
       0,
       0,
       {
-        name: `Shipping (${order.shipping_provider || order.order_type})`,
+        name: `Shipping (${order.shipping_provider || order.order_type || "Standard"})`,
         product_uom_qty: 1,
         qty_delivered: 1,
-        price_unit: shippingAmount,
+        price_unit: shippingExclVat,
         tax_ids: standardVatId ? [[6, 0, [standardVatId]]] : [[6, 0, []]],
       },
     ]);
+    lineMetadata.push({ weight: false, destination: false });
   }
 
   const discountAmount = Number(order.discount_amount || 0);
@@ -303,24 +368,74 @@ export async function syncPaidOrderToOdoo(orderId: string) {
 
   let odooInvoiceId: number | null = null;
   try {
-    const invoiceIds = await odooExecute<number[]>(
-      "sale.order",
-      "_create_invoices",
-      [[odooOrderId]],
-      { context: odooContext }
-    );
+    odooInvoiceId = await createInvoiceFromSaleOrder(odooOrderId, odooContext);
 
-    if (invoiceIds?.length) {
-      odooInvoiceId = invoiceIds[0];
+    if (odooInvoiceId) {
+      // Look up payout bank from store partner if available, otherwise customer partner
+      let payoutBankId: number | false = false;
+      try {
+        if (order.store_name) {
+          const storePartners = await odooExecute<Array<{ bank_ids?: number[] }>>(
+            "res.partner",
+            "search_read",
+            [[["name", "ilike", order.store_name]]],
+            { fields: ["bank_ids"], limit: 1 },
+          );
+          if (storePartners?.[0]?.bank_ids?.length) {
+            payoutBankId = storePartners[0].bank_ids[0];
+          }
+        }
+        if (!payoutBankId) {
+          const partnerBanks = await odooExecute<number[]>(
+            "res.partner.bank",
+            "search",
+            [[["partner_id", "=", partnerId]]],
+            { limit: 1 },
+          );
+          if (partnerBanks?.length) payoutBankId = partnerBanks[0];
+        }
+      } catch {}
 
-      // Ensure invoice uses EUR
-      if (eurCurrencyId) {
-        await odooExecute(
-          "account.move",
-          "write",
-          [[odooInvoiceId], { currency_id: eurCurrencyId }],
-          { context: odooContext }
-        ).catch(() => {});
+      const moveHeaderUpdate: Record<string, unknown> = {
+        x_refund_method: "BANK",
+        x_credit_reason: "partner revenue",
+      };
+      if (eurCurrencyId) moveHeaderUpdate.currency_id = eurCurrencyId;
+      if (payoutBankId) moveHeaderUpdate.x_payout_bank_id = payoutBankId;
+
+      await odooExecute(
+        "account.move",
+        "write",
+        [[odooInvoiceId], moveHeaderUpdate],
+        { context: odooContext },
+      ).catch(() => {});
+
+      // Populate x_order_number, x_weight, x_destination on generated invoice lines
+      try {
+        const moveLines = await odooExecute<Array<{ id: number }>>(
+          "account.move.line",
+          "search_read",
+          [[["move_id", "=", odooInvoiceId], ["display_type", "=", "product"]]],
+          { fields: ["id"], order: "sequence asc, id asc", context: odooContext },
+        );
+        for (let i = 0; i < (moveLines?.length || 0); i++) {
+          const meta = lineMetadata[i];
+          await odooExecute(
+            "account.move.line",
+            "write",
+            [
+              [moveLines[i].id],
+              {
+                x_order_number: order.order_number,
+                ...(meta?.weight ? { x_weight: meta.weight } : {}),
+                ...(meta?.destination ? { x_destination: meta.destination } : {}),
+              },
+            ],
+            { context: odooContext },
+          ).catch(() => {});
+        }
+      } catch (lineMetaErr) {
+        console.warn("[Odoo Line Metadata Warning]:", lineMetaErr);
       }
 
       // Post invoice
@@ -331,8 +446,10 @@ export async function syncPaidOrderToOdoo(orderId: string) {
         { context: odooContext }
       );
 
-      // Email invoice with PDF attachment to customer, BCC to admin & ahmad.raza
-      await sendOdooInvoiceEmail(odooInvoiceId, odooContext);
+      // Email invoice with PDF attachment to customer unless suppressed during bulk historical sync
+      if (!options?.skipCustomerEmail) {
+        await sendOdooInvoiceEmail(odooInvoiceId, odooContext);
+      }
     }
   } catch (invErr) {
     console.warn("[Odoo Invoice Creation Warning]:", invErr);
