@@ -181,19 +181,27 @@ export async function runTwoHourStoreCreditNoteSync(options?: {
       ADD COLUMN IF NOT EXISTS odoo_credit_note_synced_at TIMESTAMPTZ;
   `);
 
-  // Fetch eligible store-assigned paid orders in the 2-hour window not yet added to a Credit Note
+  // Fetch eligible store-assigned paid orders in the 2-hour window not yet added to a Credit Note.
+  // Falls back to order_item_allocations when split routing leaves store_orders.store_id null.
   const ordersRes = await pool.query<WindowOrderRow>(
     `SELECT
        o.id,
        o.order_number,
-       COALESCE(o.current_store_id, o.store_id) AS effective_store_id,
+       COALESCE(o.current_store_id, o.store_id, alloc.store_id) AS effective_store_id,
        o.shipping_amount,
        o.shipping_provider,
        o.shipping_city
      FROM store_orders o
+     LEFT JOIN LATERAL (
+       SELECT oia.store_id
+       FROM order_item_allocations oia
+       WHERE oia.order_id = o.id
+       ORDER BY oia.allocated_quantity DESC
+       LIMIT 1
+     ) alloc ON o.current_store_id IS NULL AND o.store_id IS NULL
      WHERE o.payment_status = 'paid'
        AND o.order_status != 'cancelled'
-       AND COALESCE(o.current_store_id, o.store_id) IS NOT NULL
+       AND COALESCE(o.current_store_id, o.store_id, alloc.store_id) IS NOT NULL
        AND COALESCE(o.odoo_credit_note_id, 0) = 0
        AND o.created_at >= NOW() - ($1::int * INTERVAL '1 hour')
      ORDER BY o.created_at ASC`,

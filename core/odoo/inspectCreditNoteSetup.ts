@@ -12,7 +12,7 @@ export async function inspectOdooCreditNoteSetup() {
       SELECT
         payment_status,
         order_status,
-        COUNT(*)::int AS total,
+        COUNT(*)::int AS total,agr store bj
         COUNT(*) FILTER (WHERE odoo_order_id IS NOT NULL)::int AS already_in_odoo
       FROM store_orders
       GROUP BY payment_status, order_status
