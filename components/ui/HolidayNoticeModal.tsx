@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { Sparkles, Truck, X } from "lucide-react";
 
-const STORAGE_KEY = "christmas-holiday-notice-2026-dismissed";
+const STORAGE_KEY = "new-year-holiday-notice-2026-dismissed";
 
 /** Must sit above fixed site nav (999999) and RegisterOnAppModal (1000000). */
 const MODAL_Z_INDEX = 1000002;
@@ -94,14 +94,14 @@ export default function HolidayNoticeModal() {
 
           <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium tracking-wide uppercase">
             <Sparkles className="h-3.5 w-3.5 text-amber-200" />
-            <span>Holiday Delivery Notice</span>
+            <span>New Year Delivery Notice</span>
           </div>
 
           <h2
             id="holiday-notice-title"
             className="mt-3 text-xl font-bold tracking-tight sm:text-2xl"
           >
-            Season&apos;s Greetings from Asian Spices
+            Happy New Year from Asian Spices
           </h2>
         </div>
 
@@ -112,7 +112,7 @@ export default function HolidayNoticeModal() {
               <Truck className="h-5 w-5" />
             </div>
             <p className="text-sm leading-relaxed text-zinc-700 sm:text-[15px]">
-              Due to the Christmas holidays, order deliveries may take{" "}
+              Due to the New Year holidays, order deliveries may take{" "}
               <span className="font-semibold text-zinc-900">
                 3 to 5 working days
               </span>
@@ -121,7 +121,7 @@ export default function HolidayNoticeModal() {
           </div>
 
           <p className="mt-4 text-center text-sm font-semibold text-red-700 sm:text-[15px]">
-            Merry Christmas and Happy New Year from Asian Spices!
+            Happy New Year from Asian Spices!
           </p>
 
           <button

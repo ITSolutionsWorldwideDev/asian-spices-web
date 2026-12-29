@@ -124,6 +124,7 @@ export default async function RootLayout({
           <ConditionalFooter />
           <CountryChangeModal />
           <CartToast />
+          <HolidayNoticeModal />
         </Providers>
       </body>
     </html>
