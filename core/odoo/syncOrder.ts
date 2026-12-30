@@ -243,13 +243,11 @@ export async function syncPaidOrderToOdoo(
   const lineMetadata: Array<{ weight: string | false; destination: string | false }> = [];
 
   for (const item of itemsRes.rows) {
-    // DB prices are tax-inclusive and tax_rate is stored as decimal (e.g. 0.09, 0.21)
+    // DB item.price is tax-inclusive; divide by exact Odoo VAT multiplier (1.09 or 1.21)
+    // so rounded DB tax_rate values like 0.1000 do not cause cent mismatches.
     const taxPercent = resolveOdooTaxPercent(item.tax_rate);
-    const dbTaxDecimal = Number(item.tax_rate || 0) > 0 && Number(item.tax_rate) < 1
-      ? Number(item.tax_rate)
-      : taxPercent / 100;
     const unitPriceExclVat = Number(
-      (Number(item.price || 0) / (1 + dbTaxDecimal)).toFixed(4),
+      (Number(item.price || 0) / (1 + taxPercent / 100)).toFixed(4),
     );
     const taxId = await getOdooSalesTaxId(taxPercent, companyId);
 

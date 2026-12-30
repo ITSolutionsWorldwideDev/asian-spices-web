@@ -57,7 +57,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await approveAndSendCreditNote({ creditNoteId, overrideEmail });
+    const result = await approveAndSendCreditNote({
+      creditNoteId,
+      overrideEmail,
+      downloadBaseUrl: req.nextUrl.origin,
+    });
     return NextResponse.json({ success: true, result });
   } catch (error: any) {
     console.error("[Approve & Send Credit Note Error]:", error);

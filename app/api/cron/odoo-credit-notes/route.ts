@@ -16,18 +16,22 @@ async function handleSync(req: NextRequest) {
     }
 
     let windowHours = 2;
+    let windowMinutes: number | undefined;
     let skipOrderSync = false;
 
     if (req.method === "POST") {
       const body = await req.json().catch(() => ({}));
+      if (body?.windowMinutes != null) windowMinutes = Number(body.windowMinutes) || undefined;
       if (body?.windowHours != null) windowHours = Number(body.windowHours) || 2;
       if (body?.skipOrderSync === true) skipOrderSync = true;
     } else {
+      const paramMinutes = req.nextUrl.searchParams.get("windowMinutes");
       const paramHours = req.nextUrl.searchParams.get("windowHours");
+      if (paramMinutes) windowMinutes = Number(paramMinutes) || undefined;
       if (paramHours) windowHours = Number(paramHours) || 2;
     }
 
-    const result = await runTwoHourStoreCreditNoteSync({ windowHours, skipOrderSync });
+    const result = await runTwoHourStoreCreditNoteSync({ windowHours, windowMinutes, skipOrderSync });
     return NextResponse.json({ success: true, result });
   } catch (error: any) {
     console.error("[2-Hour Store Credit Note Sync Error]:", error);
