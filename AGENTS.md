@@ -11,7 +11,7 @@ Write simple, easy-to-read code. A beginner should be able to understand it.
 ### General rules
 
 - Add a short comment above any logic that is not obvious. Write comments in simple English.
-
+- donot place order without my approval
 
 ### Follow the project, do not invent
 - Put files in the correct folder (see Structure below).
