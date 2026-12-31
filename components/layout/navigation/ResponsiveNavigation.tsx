@@ -21,6 +21,7 @@ import { useSession, signOut } from "next-auth/react";
 import { useCartStore } from "@/store/useCartStore";
 import { useProductCategoriesQuery } from "@/tanstack-queries/product_categories";
 import type { ShopCategory } from "@/types/categories";
+import UpperSelection from "./UpperSelection";
 
 /** Healthy Living nav — shared between desktop mega menu and mobile drawer */
 const HEALTHY_LIVING_SECTIONS = [
@@ -845,6 +846,14 @@ const ResponsiveNavigation = ({
                       <ChevronRight className="h-4 w-4 shrink-0 text-gray-300" strokeWidth={2} />
                     </Link>
                   )}
+
+                  {/* Country & Currency switcher in mobile menu */}
+                  <div className="mt-2 flex items-center justify-between gap-3 border-t border-gray-100 px-5 py-4">
+                    <span className="text-[14px] font-medium text-gray-700">
+                      Country &amp; Currency
+                    </span>
+                    <UpperSelection />
+                  </div>
                 </div>
               </nav>
             </div>,

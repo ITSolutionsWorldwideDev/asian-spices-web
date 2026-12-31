@@ -109,6 +109,12 @@ export default async function RootLayout({
           {children}
           {/* Shared footer — hidden on auth/cart/checkout and other no-footer routes */}
           <ConditionalFooter />
+          {/* Kept at the bottom of the flow (never inside Nav's top portal) so SSR and client navigation don't push pages down */}
+          <div
+            className="h-[4.75rem] shrink-0 nav:hidden"
+            style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+            aria-hidden
+          />
           <CountryChangeModal />
           <CartToast />
         </Providers>

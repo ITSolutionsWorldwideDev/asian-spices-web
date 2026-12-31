@@ -11,7 +11,11 @@ import { useRouter } from "next/navigation";
 
 type MenuPos = { top: number; left: number; width: number };
 
-export default function UpperSelection() {
+interface UpperSelectionProps {
+  variant?: "full" | "countryOnly";
+}
+
+export default function UpperSelection({ variant = "full" }: UpperSelectionProps) {
   const router = useRouter();
   const { countries, selectedCountry, setSelectedCountry } = useGlobalStore();
   // Currencies + rate are loaded by CurrencyProvider (TanStack); store holds selection
@@ -191,6 +195,8 @@ export default function UpperSelection() {
         <button
           ref={countryBtnRef}
           type="button"
+          aria-label="Select country"
+          aria-expanded={countryOpen}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => {
             setCountryOpen((v) => !v);
@@ -204,28 +210,34 @@ export default function UpperSelection() {
         </button>
       </div>
 
-      <span className="mx-0.5 h-4 w-px bg-gray-400/40" aria-hidden />
+      {variant === "full" && (
+        <>
+          <span className="mx-0.5 h-4 w-px bg-gray-400/40" aria-hidden />
 
-      <div className="relative">
-        <button
-          ref={currencyBtnRef}
-          type="button"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={() => {
-            setCurrencyOpen((v) => !v);
-            setCountryOpen(false);
-          }}
-          className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-gray-800 transition hover:bg-white/40"
-        >
-          <span>
-            {selectedCurrencyData?.symbol ?? "€"} {selectedCurrency || "EUR"}
-          </span>
-          <ChevronDown className="h-3 w-3 text-gray-500" />
-        </button>
-      </div>
+          <div className="relative">
+            <button
+              ref={currencyBtnRef}
+              type="button"
+              aria-label="Select currency"
+              aria-expanded={currencyOpen}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => {
+                setCurrencyOpen((v) => !v);
+                setCountryOpen(false);
+              }}
+              className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-gray-800 transition hover:bg-white/40"
+            >
+              <span>
+                {selectedCurrencyData?.symbol ?? "€"} {selectedCurrency || "EUR"}
+              </span>
+              <ChevronDown className="h-3 w-3 text-gray-500" />
+            </button>
+          </div>
+        </>
+      )}
 
       {countryMenu}
-      {currencyMenu}
+      {variant === "full" && currencyMenu}
     </div>
   );
 }

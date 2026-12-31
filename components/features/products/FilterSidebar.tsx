@@ -717,8 +717,8 @@ export default function FilterSidebar({
         )}
       </div>
 
-      {/* Desktop sticky sidebar — also visible with JS off (was hidden lg:block only) */}
-      <aside className="block relative z-0 self-start h-fit rounded-2xl bg-white p-6 shadow-sm lg:shadow-xl border border-gray-100 lg:sticky lg:top-28">
+      {/* Desktop sticky sidebar (hidden on mobile so filters only appear in the mobile drawer) */}
+      <aside className="hidden lg:block relative z-0 self-start h-fit rounded-2xl bg-white p-6 shadow-sm lg:shadow-xl border border-gray-100 lg:sticky lg:top-28">
         {filterControls}
       </aside>
     </div>

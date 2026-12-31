@@ -74,8 +74,7 @@ const SubscribeNewsletter = ({
     return (
       <form
         onSubmit={handleSubmit(onSubmit)}
-        translate="no"
-        className="notranslate mx-auto w-full max-w-2xl space-y-4"
+        className="mx-auto w-full max-w-2xl space-y-4"
       >
         <div className="mx-auto flex w-full max-w-md flex-col items-stretch gap-3 sm:max-w-xl sm:flex-row sm:items-center sm:justify-center sm:gap-3">
           <input
@@ -92,7 +91,12 @@ const SubscribeNewsletter = ({
             className="inline-flex h-12 min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-full bg-linear-to-r from-orange-500 to-orange-700 px-7 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(234,88,12,0.28)] transition hover:from-orange-400 hover:to-orange-600 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             <Send className="h-4 w-4" strokeWidth={2} />
-            {isSubmitting ? "Subscribing..." : "Subscribe"}
+            {/* Separate keyed spans avoid React DOM errors when Google Translate wraps text in <font> */}
+            {isSubmitting ? (
+              <span key="submitting">Subscribing...</span>
+            ) : (
+              <span key="idle">Subscribe</span>
+            )}
           </button>
         </div>
 
@@ -124,21 +128,22 @@ const SubscribeNewsletter = ({
 
         {errors.email && (
           <p className="text-center text-xs text-red-400">
-            {getErrorMessage(errors.email)}
+            <span>{getErrorMessage(errors.email)}</span>
           </p>
         )}
         {errors.privacyConsent && (
           <p className="text-center text-xs text-red-400">
-            {getErrorMessage(errors.privacyConsent)}
+            <span>{getErrorMessage(errors.privacyConsent)}</span>
           </p>
         )}
         {status && (
           <p
+            key={`${status.type}-${status.message}`}
             className={`text-center text-xs ${
               status.type === "success" ? "text-green-400" : "text-red-400"
             }`}
           >
-            {status.message}
+            <span>{status.message}</span>
           </p>
         )}
       </form>
@@ -148,8 +153,7 @@ const SubscribeNewsletter = ({
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      translate="no"
-      className="notranslate w-full space-y-3"
+      className="w-full space-y-3"
     >
       <div className="flex flex-col lg:flex-row bg-white rounded-xl overflow-hidden shadow-md w-full justify-between">
         <div className="flex items-center flex-1 px-3 py-2 text-gray-400 sm:py-0">
@@ -167,7 +171,11 @@ const SubscribeNewsletter = ({
           type="submit"
           disabled={isSubmitting}
         >
-          {isSubmitting ? "Subscribing..." : "Subscribe"}
+          {isSubmitting ? (
+            <span key="submitting">Subscribing...</span>
+          ) : (
+            <span key="idle">Subscribe</span>
+          )}
         </button>
       </div>
 
@@ -199,22 +207,25 @@ const SubscribeNewsletter = ({
       </div>
 
       {errors.email && (
-        <p className="text-xs text-red-500">{getErrorMessage(errors.email)}</p>
+        <p className="text-xs text-red-500">
+          <span>{getErrorMessage(errors.email)}</span>
+        </p>
       )}
 
       {errors.privacyConsent && (
         <p className="text-xs text-red-500">
-          {getErrorMessage(errors.privacyConsent)}
+          <span>{getErrorMessage(errors.privacyConsent)}</span>
         </p>
       )}
 
       {status && (
         <p
+          key={`${status.type}-${status.message}`}
           className={`text-xs ${
             status.type === "success" ? "text-green-600" : "text-red-500"
           }`}
         >
-          {status.message}
+          <span>{status.message}</span>
         </p>
       )}
     </form>

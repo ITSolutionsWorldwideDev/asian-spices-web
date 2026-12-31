@@ -16,6 +16,8 @@ import {
   getRecipeCategories,
   getRecipeTags,
 } from "@/lib/dbactions/recipes";
+import { getRecipesCollectionJsonLd } from "@/lib/seo/schema";
+import JsonLd from "@/components/seo/JsonLd";
 
 interface RecipesPageProps {
   searchParams: Promise<{
@@ -164,6 +166,7 @@ async function RecipesGridSection({
       id="recipes-products"
       className="relative z-20 min-w-0 space-y-8 bg-white"
     >
+      <JsonLd data={getRecipesCollectionJsonLd(recipes, params)} />
       <div>
         <h2 className="text-2xl font-bold text-gray-900">Explore Recipes</h2>
         <p className="text-sm text-gray-600 mt-1">

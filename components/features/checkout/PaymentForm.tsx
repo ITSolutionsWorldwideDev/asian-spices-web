@@ -151,6 +151,27 @@ export default function PaymentForm({
           </span>
         </label>
 
+        {/* Clickable Webshop Keurmerk trust badge under terms agreement */}
+        <div className="mt-3 sm:mt-4">
+          <a
+            href="https://www.keurmerk.info/webwinkel/?key=19875"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Stichting Webshop Keurmerk"
+            aria-label="Stichting Webshop Keurmerk - Veilig en Betrouwbaar"
+            className="inline-block transition hover:opacity-90"
+          >
+            <Image
+              src="/assets/trust/webshop-keurmerk.png"
+              alt="Stichting Webshop Keurmerk"
+              width={180}
+              height={56}
+              className="h-10 w-auto sm:h-12"
+              unoptimized
+            />
+          </a>
+        </div>
+
         {!agreedToTerms && !disabled ? (
           <p className="mt-2 text-xs text-gray-500">
             Please agree to the Terms &amp; Conditions and Privacy Policy to

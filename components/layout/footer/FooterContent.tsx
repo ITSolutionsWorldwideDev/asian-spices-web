@@ -36,7 +36,7 @@ const SOCIAL_LINKS = [
   },
   {
     label: "YouTube",
-    href: "https://www.youtube.com/@AsianSpices-p5c",
+    href: "https://www.youtube.com/@asianspices.online",
     Icon: FaYoutube,
   },
 ] as const;
@@ -57,6 +57,15 @@ const CUSTOMER_SERVICE = [
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Cookie Policy", href: "/cookie-policy" },
   { label: "FAQ", href: "/faqs" },
+] as const;
+
+const PAYMENT_LOGOS = [
+  { label: "iDEAL", src: "/assets/payment/ideal.svg", width: 56, height: 28 },
+  { label: "Klarna", src: "/assets/payment/klarna.svg", width: 72, height: 28 },
+  { label: "Wero", src: "/assets/payment/wero.svg", width: 72, height: 28 },
+  { label: "Visa", src: "/assets/payment/visa.svg", width: 56, height: 28 },
+  { label: "Mastercard", src: "/assets/payment/mastercard.svg", width: 48, height: 28 },
+  { label: "American Express", src: "/assets/payment/amex.svg", width: 56, height: 28 },
 ] as const;
 
 function TickerBar() {
@@ -212,11 +221,32 @@ const FooterContent = () => {
                 </a>
               </li>
             </ul>
+
+            {/* Clickable Stichting Webshop Keurmerk trustmark badge */}
+            <div className="mt-5">
+              <a
+                href="https://www.keurmerk.info/webwinkel/?key=19875"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Stichting Webshop Keurmerk"
+                aria-label="Stichting Webshop Keurmerk - Veilig en Betrouwbaar"
+                className="inline-flex items-center rounded-lg bg-white px-3 py-1.5 shadow-sm transition hover:opacity-90"
+              >
+                <Image
+                  src="/assets/trust/webshop-keurmerk.png"
+                  alt="Stichting Webshop Keurmerk"
+                  width={160}
+                  height={50}
+                  className="h-9 w-auto sm:h-10"
+                  unoptimized
+                />
+              </a>
+            </div>
           </div>
         </div>
 
-        {/* Partners Hub row */}
-        <div className="flex flex-col gap-3.5 border-t border-white/10 py-5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        {/* Partners Hub & Supported Payment Logos row */}
+        <div className="flex flex-col gap-4 border-t border-white/10 py-5 text-sm lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/55 sm:text-sm">
             <span>
               KVK #: <strong className="font-medium text-white/75">42041922</strong>
@@ -227,9 +257,31 @@ const FooterContent = () => {
               <strong className="font-medium text-white/75">NL869440317B01</strong>
             </span>
           </div>
+
+          <div
+            className="flex flex-wrap items-center gap-2"
+            aria-label="Supported payment methods"
+          >
+            {PAYMENT_LOGOS.map((logo) => (
+              <span
+                key={logo.label}
+                className="inline-flex h-8 items-center justify-center rounded-md bg-white px-2.5 py-1 shadow-xs"
+              >
+                <Image
+                  src={logo.src}
+                  alt={logo.label}
+                  width={logo.width}
+                  height={logo.height}
+                  className="h-5 w-auto object-contain"
+                  unoptimized
+                />
+              </span>
+            ))}
+          </div>
+
           <Link
             href="/partnerplatform"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-400 underline underline-offset-4 transition hover:text-orange-300 sm:ml-auto sm:text-sm sm:text-white"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-400 underline underline-offset-4 transition hover:text-orange-300 sm:text-sm sm:text-white"
           >
             <span>Go To The Partners Hub</span>
             <span aria-hidden>→</span>

@@ -35,6 +35,7 @@ export interface Product {
   category_id: string;
   subcategory_id?: string;
   brand_id?: string;
+  brand_name?: string | null;
 
   category_slug?: string;
   subcategory_name?: string;
