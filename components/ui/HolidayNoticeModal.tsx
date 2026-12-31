@@ -112,9 +112,9 @@ export default function HolidayNoticeModal() {
               <Truck className="h-5 w-5" />
             </div>
             <p className="text-sm leading-relaxed text-zinc-700 sm:text-[15px]">
-              Due to the New Year holidays, order deliveries may take{" "}
+              Due to the New Year holidays, we are closed from{" "}
               <span className="font-semibold text-zinc-900">
-                3 to 5 working days
+                Jan 1 to Jan 3
               </span>
               .
             </p>
