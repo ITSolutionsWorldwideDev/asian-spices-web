@@ -29,6 +29,8 @@ interface Order {
 
   cart_items: any[];
   customer_email: string;
+  customer_phone?: string | null;
+  customer_external_id?: string | null;
   shipping_method: "standard" | "express" | "overnight";
 }
 
@@ -137,6 +139,9 @@ export default function CheckoutStatus({ orderId }: { orderId: string }) {
         tax: Number(order.tax_amount) || 0,
         shipping: Number(order.shipping_amount) || 0,
         items,
+        email: order.customer_email || null,
+        phone: order.customer_phone || null,
+        externalId: order.customer_external_id || null,
       });
     };
 

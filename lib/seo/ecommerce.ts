@@ -150,6 +150,9 @@ export function trackPurchase(params: {
   items: Ga4Item[];
   currency?: string;
   coupon?: string;
+  email?: string | null;
+  phone?: string | null;
+  externalId?: string | null;
 }) {
   const {
     transactionId,
@@ -159,6 +162,9 @@ export function trackPurchase(params: {
     items,
     currency = DEFAULT_CURRENCY,
     coupon,
+    email,
+    phone,
+    externalId,
   } = params;
 
   if (!transactionId || !items.length) return;
@@ -189,6 +195,9 @@ export function trackPurchase(params: {
     transactionId,
     value,
     currency,
+    email,
+    phone,
+    externalId,
     items: items.map((item) => ({
       id: item.item_id,
       price: item.price,

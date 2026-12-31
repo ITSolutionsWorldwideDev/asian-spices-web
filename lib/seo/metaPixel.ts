@@ -9,6 +9,7 @@ declare global {
 }
 
 const DEFAULT_CURRENCY = "EUR";
+const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "887022111071380";
 
 type MetaProductInput = {
   id: string;
@@ -132,14 +133,39 @@ export function trackMetaInitiateCheckout(
   });
 }
 
+/** Attach email, phone, and external ID to the Pixel before Purchase. */
+function applyMetaPurchaseMatching(params: {
+  email?: string | null;
+  phone?: string | null;
+  externalId?: string | null;
+}) {
+  if (typeof window.fbq !== "function") return;
+
+  const userData: Record<string, string> = {};
+  if (params.email?.trim()) userData.em = params.email.trim().toLowerCase();
+  // Meta expects phone as digits only
+  if (params.phone) {
+    const digitsOnly = params.phone.replace(/\D/g, "");
+    if (digitsOnly) userData.ph = digitsOnly;
+  }
+  if (params.externalId) userData.external_id = String(params.externalId);
+
+  if (Object.keys(userData).length) {
+    window.fbq("init", META_PIXEL_ID, userData);
+  }
+}
+
 /** Fire browser Meta Purchase using deterministic `purchase_<transactionId>` to deduplicate with CAPI webhook. */
 export function trackMetaPurchase(params: {
   transactionId: string;
   value: number;
   items: MetaCheckoutItemInput[];
   currency?: string;
+  email?: string | null;
+  phone?: string | null;
+  externalId?: string | null;
 }) {
-  if (typeof window === "undefined" || typeof window.fbq !== "function") return;
+  if (typeof window === "undefined") return;
   if (!params.transactionId || !params.items.length) return;
 
   const contents = params.items.map((item) => ({
@@ -150,19 +176,21 @@ export function trackMetaPurchase(params: {
 
   // Same eventID used by server-side sendMetaPurchaseEventForOrder so Meta deduplicates
   const eventId = `purchase_${params.transactionId}`;
+  const customData = {
+    content_ids: contents.map((item) => item.id),
+    content_type: "product" as const,
+    contents,
+    num_items: contents.reduce((sum, item) => sum + item.quantity, 0),
+    value: Number(Number(params.value).toFixed(2)),
+    currency: params.currency || DEFAULT_CURRENCY,
+    order_id: params.transactionId,
+  };
 
-  window.fbq(
-    "track",
-    "Purchase",
-    {
-      content_ids: contents.map((item) => item.id),
-      content_type: "product",
-      contents,
-      num_items: contents.reduce((sum, item) => sum + item.quantity, 0),
-      value: Number(Number(params.value).toFixed(2)),
-      currency: params.currency || DEFAULT_CURRENCY,
-      order_id: params.transactionId,
-    },
-    { eventID: eventId },
-  );
+  if (typeof window.fbq === "function") {
+    applyMetaPurchaseMatching(params);
+    window.fbq("track", "Purchase", customData, { eventID: eventId });
+  }
+
+  // Thank-you page request lets the server read _fbc and attach matching fields
+  sendMetaEventToServer("Purchase", eventId, customData);
 }

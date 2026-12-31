@@ -27,6 +27,12 @@ export async function GET(req: NextRequest) {
         o.payment_method,
         o.transaction_id,
         o.customer_email,
+        -- Matching fields for Meta Purchase (phone + external ID)
+        (SELECT sc.phone FROM store_customers sc WHERE sc.id = o.customer_id) AS customer_phone,
+        COALESCE(
+          (SELECT sc.user_id::text FROM store_customers sc WHERE sc.id = o.customer_id),
+          o.customer_id::text
+        ) AS customer_external_id,
 
         json_agg(
           json_build_object(
