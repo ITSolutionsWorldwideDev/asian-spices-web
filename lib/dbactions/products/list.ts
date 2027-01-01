@@ -23,6 +23,8 @@ async function fetchProductsFromDb(
     limit = 20,
     countryCode = "NL",
     showUnavailable = false,
+    productIds = [],
+    categoryIds = [],
   } = filters;
 
   let values: any[] = [];
@@ -108,6 +110,18 @@ async function fetchProductsFromDb(
       (p.discount_type IS NOT NULL AND p.discount_value::text != 'NaN' AND p.discount_value > 0)
       OR (p.sale_price IS NOT NULL AND p.sale_price < p.base_price)
     ) AND (p.promo_code IS NULL OR p.promo_code = '')`;
+  }
+
+  if (Array.isArray(productIds) && productIds.length > 0) {
+    index++;
+    query += ` AND p.id = ANY($${index}::uuid[])`;
+    values.push(productIds);
+  }
+
+  if (Array.isArray(categoryIds) && categoryIds.length > 0) {
+    index++;
+    query += ` AND p.category_id = ANY($${index}::uuid[])`;
+    values.push(categoryIds);
   }
 
   // 🔹 Category
@@ -252,6 +266,8 @@ function hasNoListingFilters(filters: any) {
   return (
     (filters?.subcategories?.length ?? 0) === 0 &&
     (filters?.brands?.length ?? 0) === 0 &&
+    (filters?.productIds?.length ?? 0) === 0 &&
+    (filters?.categoryIds?.length ?? 0) === 0 &&
     !filters?.minPrice &&
     !filters?.maxPrice &&
     !filters?.search

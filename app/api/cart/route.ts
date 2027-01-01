@@ -67,7 +67,7 @@ export async function GET(req: Request) {
           c.slug AS category_slug,
           sc.slug AS subcategory_slug,
           img.file_url AS image,
-          COALESCE(stock.stock, 0)::int AS stock
+          stock.stock::int AS stock
         FROM store_cart_items sci
         INNER JOIN store_products p ON p.id = sci.product_id
         LEFT JOIN store_categories c ON c.id = p.category_id

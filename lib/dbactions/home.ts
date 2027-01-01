@@ -2,12 +2,14 @@ import { fetchShopCategoriesFromDb } from "@/lib/dbactions/categories";
 import { getProductsUncached } from "@/lib/dbactions/products/list";
 import { fetchHomeReviewsFromDb } from "@/lib/dbactions/products/reviews";
 import { getHomeRecipes } from "@/lib/dbactions/recipes/list";
+import { mergeFlashSaleDiscountOffers } from "@/lib/commerce/flash-sale-offers";
+import { loadHomeBundleDeals } from "@/lib/commerce/home-bundles";
 import { getOrSet } from "@/lib/redis/cache";
 import { homePageCacheKey, REDIS_TTL } from "@/lib/redis/keys";
 
 /** One Redis key for the whole home SSR payload (per country). */
 async function fetchHomePageDataFromDb(countryCode: string) {
-  const [flashSaleProducts, categories, exploreProducts, recipes, reviews] =
+  const [saleProducts, categories, exploreProducts, recipes, reviews, bundleDeals] =
     await Promise.all([
       getProductsUncached({
         saleOnly: true,
@@ -29,7 +31,13 @@ async function fetchHomePageDataFromDb(countryCode: string) {
       // Same enriched home recipes as /api/recipes?limit=3 (YouTube stats included)
       getHomeRecipes(3),
       fetchHomeReviewsFromDb(1),
+      loadHomeBundleDeals(countryCode),
     ]);
+
+  const flashSaleProducts = await mergeFlashSaleDiscountOffers(
+    saleProducts,
+    countryCode,
+  );
 
   return {
     flashSaleProducts,
@@ -37,6 +45,7 @@ async function fetchHomePageDataFromDb(countryCode: string) {
     exploreProducts,
     recipes,
     reviews,
+    bundleDeals,
   };
 }
 

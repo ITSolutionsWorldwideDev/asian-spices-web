@@ -144,6 +144,40 @@ export default function ProductDesc({
     }
   }
 
+  const offerOnly = Boolean(product.offer_only && product.offer_badge);
+  const offerAmount = Number(product.offer_amount_value);
+  const offerAmountType = product.offer_amount_type || "";
+
+  // Offer-only simple discounts can change the unit price. Catalog-sale
+  // products keep the standard product price; the new offer is shown as a badge.
+  if (offerOnly && taxRate != null && currentPrice > 0) {
+    const regularPrice = currentPrice;
+    if (
+      product.offer_rule_type === "simple" &&
+      offerAmountType === "percentage" &&
+      offerAmount > 0 &&
+      offerAmount < 100
+    ) {
+      originalPrice = regularPrice;
+      currentPrice = Number((regularPrice * (1 - offerAmount / 100)).toFixed(2));
+    } else if (
+      product.offer_rule_type === "simple" &&
+      offerAmountType === "fixed" &&
+      offerAmount > 0
+    ) {
+      originalPrice = regularPrice;
+      currentPrice = Number(Math.max(0, regularPrice - offerAmount).toFixed(2));
+    } else if (
+      product.offer_rule_type === "simple" &&
+      offerAmountType === "sale_price" &&
+      offerAmount > 0 &&
+      offerAmount < regularPrice
+    ) {
+      originalPrice = regularPrice;
+      currentPrice = Number(offerAmount.toFixed(2));
+    }
+  }
+
   const priceReady = taxRate != null;
 
   const rawSave =
@@ -213,7 +247,10 @@ export default function ProductDesc({
       {
         id: product.id,
         title: product.name,
-        base_price: Number(currentPrice || 0),
+        // Offer-only simple prices are display-only; cart applies the rule once
+        base_price: Number(
+          offerOnly ? originalPrice || currentPrice || 0 : currentPrice || 0,
+        ),
         oldPrice: Number(originalPrice || 0),
         discount_value: Number(product.discount_value || 0),
         discount_type: product.discount_type,
@@ -383,6 +420,52 @@ export default function ProductDesc({
                   ) : null}
                 </div>
               )}
+
+              {product.offer_badge ? (
+                <div className="rounded-lg border border-[#FECACA] bg-[#FFF1F2] px-3 py-2">
+                  <span className="inline-flex items-center rounded-md bg-[#EF4444] px-2.5 py-1 text-xs font-bold text-white sm:text-sm">
+                    {product.offer_badge}
+                  </span>
+                  {product.offer_rule_type &&
+                  product.offer_rule_type !== "simple" ? (
+                    <p className="mt-1.5 text-xs leading-5 text-[#374151] sm:text-sm">
+                      {product.offer_hint ||
+                        "The price above is for 1 item. The extra offer is added in the cart."}
+                    </p>
+                  ) : null}
+                  {product.offer_rule_type === "bundle" &&
+                  Array.isArray(product.offer_bundle_products) &&
+                  product.offer_bundle_products.length > 0 ? (
+                    <div className="mt-2">
+                      <p className="text-xs font-semibold text-[#1A1A1A] sm:text-sm">
+                        This product is in a bundle
+                      </p>
+                      <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-[#374151] sm:text-sm">
+                        {product.offer_bundle_products.map((item) => (
+                          <li key={item.id}>
+                            {item.id === product.id ? (
+                              <span>
+                                {item.name}{" "}
+                                <span className="text-[#6B7280]">(this product)</span>
+                              </span>
+                            ) : (
+                              <Link
+                                href={item.path}
+                                className="text-[#B91C1C] underline"
+                              >
+                                {item.name}
+                              </Link>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-1.5 text-xs text-[#374151] sm:text-sm">
+                        Buy all of these together to get the deal.
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
 
               {/* Pack size — Phase 1: current weight only */}
               {product.weight ? (

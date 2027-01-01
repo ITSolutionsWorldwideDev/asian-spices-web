@@ -19,6 +19,7 @@ import {
 import { createPortal } from "react-dom";
 import { useSession, signOut } from "next-auth/react";
 import { useCartStore } from "@/store/useCartStore";
+import { useCartLineCount } from "@/components/features/cart/useCartBundleGroups";
 import { useProductCategoriesQuery } from "@/tanstack-queries/product_categories";
 import type { ShopCategory } from "@/types/categories";
 
@@ -132,8 +133,7 @@ const ResponsiveNavigation = ({
   const [mounted, setMounted] = useState(false);
 
   const { data: session } = useSession();
-  const { cart } = useCartStore();
-  const itemInCart = cart.length;
+  const itemInCart = useCartLineCount();
   const clearCart = useCartStore((s) => s.clearCart);
 
   const handleClick = (name: string) => {

@@ -73,6 +73,17 @@ export default function Checkout() {
     code: string;
     discountAmountEur: number;
   } | null>(null);
+  const [ruleDiscountEur, setRuleDiscountEur] = useState(0);
+  const [freeBagCount, setFreeBagCount] = useState(0);
+  const [bundleNotices, setBundleNotices] = useState<
+    {
+      rule_id: string;
+      complete: boolean;
+      applied: boolean;
+      missing: { id: string; name: string; path: string }[];
+      products: { id: string; name: string }[];
+    }[]
+  >([]);
 
   const [availableShippingOptions, setAvailableShippingOptions] = useState<
     any[]
@@ -247,10 +258,79 @@ export default function Checkout() {
         rate || 1,
       )
     : 0;
-  const totalDiscount = (finalTotals.discount || 0) + recipeDiscountAmount;
+  const ruleDiscountConverted = convertPrice(
+    ruleDiscountEur || 0,
+    rate || 1,
+    selectedCurrency,
+  );
+  const cappedRuleDiscount = Math.min(
+    ruleDiscountConverted,
+    Math.max(0, finalTotals.subtotal - recipeDiscountAmount),
+  );
+  const totalDiscount =
+    (finalTotals.discount || 0) + recipeDiscountAmount + cappedRuleDiscount;
   // Recipe like discount also reduces subtotal; shipping is added after.
-  const checkoutSubtotal = Math.max(0, finalTotals.subtotal - recipeDiscountAmount);
+  const checkoutSubtotal = Math.max(
+    0,
+    finalTotals.subtotal - recipeDiscountAmount - cappedRuleDiscount,
+  );
   const checkoutTotal = checkoutSubtotal + finalTotals.shipping;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadRuleDiscount = async () => {
+      if (!cart.length) {
+        setRuleDiscountEur(0);
+        setFreeBagCount(0);
+        setBundleNotices([]);
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/checkout/discount-rules", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: cart.map((item) => ({
+              id: item.id,
+              quantity: item.quantity,
+              unitPrice: item.base_price,
+              category_id: item.category_id,
+            })),
+            couponCode: appliedPromo?.code || null,
+            email: formData.email || session?.user?.email || null,
+          }),
+        });
+        const data = await res.json();
+        if (!cancelled) {
+          setRuleDiscountEur(Number(data.amount) || 0);
+          const freeItems = Array.isArray(data.freeItems) ? data.freeItems : [];
+          setFreeBagCount(
+            freeItems.reduce(
+              (sum: number, item: { quantity?: number }) =>
+                sum + (Number(item.quantity) || 0),
+              0,
+            ),
+          );
+          setBundleNotices(
+            Array.isArray(data.bundleNotices) ? data.bundleNotices : [],
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setRuleDiscountEur(0);
+          setFreeBagCount(0);
+          setBundleNotices([]);
+        }
+      }
+    };
+
+    loadRuleDiscount();
+    return () => {
+      cancelled = true;
+    };
+  }, [cart, appliedPromo?.code, formData.email, session?.user?.email]);
 
   const userIdentifier = session?.user?.email || (session?.user as any)?.id;
   const lastLoadedUserRef = useRef<string | null>(null);
@@ -419,6 +499,7 @@ export default function Checkout() {
             total: checkoutTotal,
           },
           promoCode: appliedPromo?.code || null,
+          ruleDiscountEur: ruleDiscountEur || 0,
           shippingMethod: selectedOption
             ? selectedOption.name?.toLowerCase() === "standard"
               ? "Standard Shipping"
@@ -606,6 +687,9 @@ export default function Checkout() {
             }
             deliveryDaysText={deliveryDaysString}
             promoDiscount={discountConverted}
+            ruleDiscount={cappedRuleDiscount}
+            freeBagCount={freeBagCount}
+            bundleNotices={bundleNotices}
             onPromoApplied={setAppliedPromo}
           />
         </div>

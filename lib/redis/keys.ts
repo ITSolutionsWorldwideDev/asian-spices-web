@@ -49,14 +49,14 @@ export const REDIS_TTL = {
   CURRENCIES: 3600,
 } as const;
 
-/** Flash sale list varies by country catalog (all sale products, no limit). */
+/** Flash sale list varies by country catalog (all sale products, no limit). v8 = bundle offers stay off Flash Sale. */
 export function saleProductsCacheKey(countryCode: string) {
-  return `${REDIS_KEYS.SALE_PRODUCTS}:${countryCode.toUpperCase()}`;
+  return `${REDIS_KEYS.SALE_PRODUCTS}:v8:${countryCode.toUpperCase()}`;
 }
 
-/** Full home-page SSR payload for one country (v3 = active categories/subs only). */
+/** Full home-page SSR payload for one country (v12 = bundle offers stay off Flash Sale). */
 export function homePageCacheKey(countryCode: string = "NL") {
-  return `${REDIS_KEYS.HOME_PAGE}:v3:${countryCode.toUpperCase()}`;
+  return `${REDIS_KEYS.HOME_PAGE}:v12:${countryCode.toUpperCase()}`;
 }
 
 /** Home Explore the Collection when "All" is selected (v2 includes total). */

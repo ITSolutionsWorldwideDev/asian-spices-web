@@ -48,6 +48,13 @@ export interface Product {
   discount_type?: string;
   discount_value?: number;
   promo_code?: string;
+  offer_only?: boolean;
+  offer_badge?: string | null;
+  offer_hint?: string | null;
+  offer_rule_type?: string | null;
+  offer_amount_type?: string | null;
+  offer_amount_value?: number | null;
+  offer_bundle_products?: { id: string; name: string; path: string }[] | null;
 
   savings?: number;
 

@@ -12,7 +12,7 @@ import UpperSelection from "./navigation/UpperSelection";
 import GoogleTranslateButton from "./navigation/GoogleTranslateButton";
 import NavSearch from "./navigation/NavSearch";
 import MobileBottomNav from "./navigation/MobileBottomNav";
-import { useCartStore } from "@/store/useCartStore";
+import { useCartLineCount } from "@/components/features/cart/useCartBundleGroups";
 import type { ShopCategory } from "@/types/categories";
 
 const subscribeToClient = () => () => {};
@@ -22,8 +22,7 @@ type NavProps = {
 };
 
 const Nav: React.FC<NavProps> = ({ initialShopCategories = [] }) => {
-  const { cart } = useCartStore();
-  const itemInCart = cart.length;
+  const itemInCart = useCartLineCount();
   const [scrolled, setScrolled] = useState(false);
   const mounted = useSyncExternalStore(
     subscribeToClient,

@@ -18,6 +18,8 @@ import {
   calculateRecipeLikeDiscountAmount,
 } from "@/lib/commerce/pricing";
 import { resolveTaxRate } from "@/lib/commerce/tax";
+import BundleCartLine from "@/components/features/cart/BundleCartLine";
+import { useCartBundleGroups } from "@/components/features/cart/useCartBundleGroups";
 
 interface Props {
   items: CartItem[];
@@ -33,6 +35,15 @@ interface Props {
   // from the raw EUR amount reported via onPromoApplied - kept as the single
   // source of truth so the displayed total always matches what's actually charged.
   promoDiscount?: number;
+  ruleDiscount?: number;
+  freeBagCount?: number;
+  bundleNotices?: {
+    rule_id: string;
+    complete: boolean;
+    applied: boolean;
+    missing: { id: string; name: string; path?: string }[];
+    products: { id: string; name: string }[];
+  }[];
   onPromoApplied?: (
     result: { code: string; discountAmountEur: number } | null,
   ) => void;
@@ -48,6 +59,9 @@ export default function OrderSummary({
   shippingMethodName = "Shipping",
   deliveryDaysText,
   promoDiscount = 0,
+  ruleDiscount = 0,
+  freeBagCount = 0,
+  bundleNotices = [],
   onPromoApplied,
 }: Props) {
   // const { taxRate, taxName } = useGlobalStore();
@@ -68,6 +82,8 @@ export default function OrderSummary({
   const { symbol, rate } = useCurrencyStore();
   const { taxRules, taxRulesLoaded } = useGlobalStore();
   const { appliedDiscount, clearDiscount } = useRecipeDiscountStore();
+  const groupedCart = useCartBundleGroups();
+  const summaryItems = groupedCart.ready ? groupedCart.items : [];
 
   let derivedSubtotal = 0;
   let totalOrderSavings = 0;
@@ -154,11 +170,21 @@ export default function OrderSummary({
         rate || 1,
       )
     : 0;
+  const cappedRuleDiscount = Math.max(
+    0,
+    Math.min(
+      Number(ruleDiscount) || 0,
+      Math.max(0, subtotalAfterPromo - recipeDiscountAmount),
+    ),
+  );
   // Promo + recipe like discount both reduce the subtotal itself.
-  const finalSubtotal = Math.max(0, subtotalAfterPromo - recipeDiscountAmount);
+  const finalSubtotal = Math.max(
+    0,
+    subtotalAfterPromo - recipeDiscountAmount - cappedRuleDiscount,
+  );
   const finalTotal = Math.max(0, finalSubtotal + Number(shipping || 0));
   const hasSubtotalDiscount =
-    cappedPromoDiscount > 0 || recipeDiscountAmount > 0;
+    cappedPromoDiscount > 0 || recipeDiscountAmount > 0 || cappedRuleDiscount > 0;
 
   const convertedThreshold = FREE_SHIPPING_THRESHOLD * (rate || 1);
 
@@ -218,8 +244,55 @@ export default function OrderSummary({
     <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 sm:p-6">
       <h2 className="font-semibold mb-4">Order Summary</h2>
 
+      {bundleNotices.map((notice) => (
+        <div
+          key={notice.rule_id}
+          className={`mb-4 rounded-lg border px-3 py-2 text-sm ${
+            notice.complete
+              ? "border-green-200 bg-green-50 text-green-800"
+              : "border-amber-200 bg-amber-50 text-amber-900"
+          }`}
+        >
+          {notice.applied ? (
+            <p className="font-medium">Bundle deal applied.</p>
+          ) : notice.complete ? (
+            <p className="font-medium">All bundle products are in the cart.</p>
+          ) : (
+            <p className="font-medium">
+              Add{" "}
+              {notice.missing.map((item, index) => (
+                <span key={item.id}>
+                  {index > 0 ? ", " : ""}
+                  {item.path ? (
+                    <Link href={item.path} className="underline">
+                      {item.name}
+                    </Link>
+                  ) : (
+                    item.name
+                  )}
+                </span>
+              ))}{" "}
+              to get the bundle deal.
+            </p>
+          )}
+          <p className="mt-1 text-xs">
+            Bundle: {notice.products.map((item) => item.name).join(", ")}
+          </p>
+        </div>
+      ))}
+
       <div className="space-y-4 mb-6">
-        {items.map((item) => {
+        {groupedCart.ready
+          ? groupedCart.bundles.map((group) => (
+          <BundleCartLine
+            key={group.deal.id}
+            group={group}
+            symbol={symbol}
+            rate={rate || 1}
+          />
+        ))
+          : null}
+        {summaryItems.map((item) => {
           const itemPrice = Number(item.base_price || 0);
           const itemQuantity = Number(item.quantity || 1);
           const itemTotalPrice = rate * (itemPrice * itemQuantity);
@@ -345,6 +418,23 @@ export default function OrderSummary({
               -{symbol}
               {recipeDiscountAmount.toFixed(2)}
             </span>
+          </div>
+        )}
+
+        {cappedRuleDiscount > 0 && (
+          <div className="flex justify-between mt-2 text-green-600 font-medium">
+            <span>Offer discount</span>
+            <span>
+              -{symbol}
+              {cappedRuleDiscount.toFixed(2)}
+            </span>
+          </div>
+        )}
+
+        {freeBagCount > 0 && (
+          <div className="flex justify-between mt-2 text-green-600 font-medium">
+            <span>Free bags</span>
+            <span>{freeBagCount} extra</span>
           </div>
         )}
 

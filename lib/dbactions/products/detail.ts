@@ -1,6 +1,7 @@
 import { pool } from "@/core/db";
 import { toCleanImageUrl } from "@/lib/media/toCleanImageUrl";
 import { parseInfoSections, parseNutrition } from "@/lib/catalog/productContent";
+import { attachProductDiscountOffer } from "@/lib/commerce/flash-sale-offers";
 import { redis } from "@/lib/redis/client";
 import {
   getMostlyViewdProductsCacheKey,
@@ -29,7 +30,7 @@ export const getProductBySlug = async (
     try {
       const cached = await redis.get(cacheKey);
       if (cached !== null && cached !== undefined) {
-        return cached;
+        return attachProductDiscountOffer(cached);
       }
     } catch (error) {
       console.error(
@@ -191,9 +192,11 @@ export const getProductBySlug = async (
     nutrition: parseNutrition(row.nutrition),
   };
 
+  const productWithOffer = await attachProductDiscountOffer(product);
+
   if (shouldCache && redis) {
     try {
-      await redis.set(cacheKey, product, {
+      await redis.set(cacheKey, productWithOffer, {
         ex: REDIS_TTL.GET_MOSTLY_VIEWD_PRODUCTS,
       });
     } catch (error) {
@@ -201,7 +204,7 @@ export const getProductBySlug = async (
     }
   }
 
-  return product;
+  return productWithOffer;
 };
 
 export const getRelatedProducts = async (

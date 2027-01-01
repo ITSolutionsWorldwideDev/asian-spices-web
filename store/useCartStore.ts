@@ -26,7 +26,8 @@ export const useCartStore = create<CartState>()(
         const existing = get().cart.find((i) => normalizeId(i.id) === targetId);
 
         // Cap by stock when we know it (do not add more than available)
-        const stockRaw = Number(item.stock ?? existing?.stock);
+        const stockSource = item.stock ?? existing?.stock;
+        const stockRaw = stockSource == null ? NaN : Number(stockSource);
         const hasStock = Number.isFinite(stockRaw) && stockRaw >= 0;
         const stock = hasStock ? stockRaw : undefined;
         const currentQty = existing?.quantity ?? 0;
@@ -178,7 +179,7 @@ export const useCartStore = create<CartState>()(
         if (!item) return;
 
         // Do not go above available stock when we know it
-        const stock = Number(item.stock);
+        const stock = item.stock == null ? NaN : Number(item.stock);
         if (Number.isFinite(stock) && stock >= 0 && item.quantity >= stock) {
           useToastStore.getState().show({
             variant: "increased",
@@ -263,7 +264,7 @@ export const useCartStore = create<CartState>()(
 
         const targetId = id.toString();
         const item = get().cart.find((i) => i.id.toString() === targetId);
-        const stock = Number(item?.stock);
+        const stock = item?.stock == null ? NaN : Number(item.stock);
         // Cap typed quantity to stock when known
         if (Number.isFinite(stock) && stock >= 0) {
           qty = Math.min(qty, Math.max(1, stock));

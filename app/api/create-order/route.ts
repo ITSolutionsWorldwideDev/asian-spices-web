@@ -14,6 +14,8 @@ import {
 import { generateNextOrderNumber } from "@/core/order-routing/order-number";
 import { MIN_ORDER_AMOUNT_EUR } from "@/lib/commerce/pricing";
 import { validatePromo } from "@/app/api/checkout/promo/route";
+import { calculateDiscountRules } from "@/lib/commerce/discount-rules";
+import { saveOrderDiscounts } from "@/lib/dbactions/order-discounts";
 import {
   sendGuestAccountCreatedEmail,
 } from "@/core/email-templates";
@@ -37,6 +39,7 @@ export async function POST(req: NextRequest) {
       shippingMethod,
       shippingBaseAmount,
       promoCode,
+      ruleDiscountEur,
     } = body;
 
     if (!cartItems?.length) {
@@ -96,6 +99,50 @@ export async function POST(req: NextRequest) {
         "Please provide a valid email address.",
         "MISSING_EMAIL",
       );
+    }
+
+    // Extra offer rules are additive. When none are active, this stays 0 and
+    // the existing promo / recipe discount path is left unchanged.
+    let serverRuleDiscount = 0;
+    let appliedRules: {
+      id: string;
+      name: string;
+      rule_type: string;
+      amount: number;
+      free_qty?: number;
+      product_id?: string;
+    }[] = [];
+    let freeOfferItems: { product_id: string; quantity: number }[] = [];
+    try {
+      const ruleResult = await calculateDiscountRules({
+        items: cartItems.map((item: any) => ({
+          id: String(item.id || item.product_id || ""),
+          quantity: Number(item.quantity || 0),
+          unitPrice: Number(item.base_price ?? item.price ?? 0),
+          category_id: item.category_id || null,
+        })),
+        couponCode: promoCodeInput || null,
+        customerId: userId,
+        customerEmail: email,
+      });
+      serverRuleDiscount = Number(ruleResult.amount) || 0;
+      appliedRules = ruleResult.applied || [];
+      freeOfferItems = ruleResult.freeItems || [];
+    } catch (ruleError) {
+      console.error("[Discount rules] create-order skipped", ruleError);
+      serverRuleDiscount = 0;
+      appliedRules = [];
+      freeOfferItems = [];
+    }
+    const clientRuleDiscount = Number(ruleDiscountEur) || 0;
+
+    if (serverRuleDiscount > 0 || clientRuleDiscount > 0) {
+      if (Math.abs(serverRuleDiscount - clientRuleDiscount) > 0.05) {
+        return errorResponse(
+          "The offer discount changed. Please refresh checkout and try again.",
+          "DISCOUNT_MISMATCH",
+        );
+      }
     }
 
     const { latitude, longitude, country } = shippingAddress;
@@ -400,6 +447,19 @@ export async function POST(req: NextRequest) {
     const order = orderResult.rows[0];
     const order_id = order.id;
 
+    // Save which offers were used so the store can see them later.
+    // A save failure must not roll back the order itself.
+    if (appliedRules.length) {
+      await client.query("SAVEPOINT order_discounts");
+      try {
+        await saveOrderDiscounts(client, order_id, appliedRules);
+        await client.query("RELEASE SAVEPOINT order_discounts");
+      } catch (discountSaveError) {
+        await client.query("ROLLBACK TO SAVEPOINT order_discounts");
+        console.error("[Discount rules] offer save skipped", discountSaveError);
+      }
+    }
+
     // ====================================================
     // 5️⃣ CREATE ORDER ITEMS
     // ====================================================
@@ -461,6 +521,58 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Buy X Get Y Free sends extra bags. They are packed at €0 and do not
+    // change the amount the customer already paid.
+    const freeQtyByProduct = new Map<string, number>();
+    for (const free of freeOfferItems) {
+      const productId = String(free.product_id || "");
+      const freeQty = Number(free.quantity || 0);
+      if (!productId || freeQty <= 0) continue;
+      freeQtyByProduct.set(
+        productId,
+        (freeQtyByProduct.get(productId) || 0) + freeQty,
+      );
+    }
+
+    for (const [productId, freeQty] of freeQtyByProduct) {
+      const paid = normalizedItems.find(
+        (item: any) => String(item.id) === productId,
+      );
+      if (!paid) continue;
+
+      const matchingRule = taxRules.find(
+        (r) => r.category_id === paid.category_id,
+      );
+      const activeRate = matchingRule
+        ? parseFloat(matchingRule.tax_rate) / 100
+        : globalRate;
+
+      await client.query(
+        `
+        INSERT INTO store_order_items
+        (
+          order_id,
+          product_id,
+          quantity,
+          fulfilled_quantity,
+          price,
+          status,
+          exchange_rate,
+          tax_rate,
+          tax_amount
+        )
+        VALUES ($1,$2,$3,0,0,'pending', $4, $5, 0)
+      `,
+        [
+          order_id,
+          productId,
+          freeQty,
+          Number(paid.exchange_rate ?? 1.0),
+          activeRate,
+        ],
+      );
+    }
+
     if (promoCodeInput) {
       await client.query(
         `UPDATE store_promo_codes SET usage_count = usage_count + 1 WHERE UPPER(code) = UPPER($1)`,
@@ -489,13 +601,24 @@ export async function POST(req: NextRequest) {
       },
     }); */
 
+    const offerSummary = appliedRules
+      .map(
+        (rule) =>
+          rule.rule_type === "buy_x_get_y" && Number(rule.amount) <= 0
+            ? `${rule.name} (${rule.rule_type}) +${Number(rule.free_qty || 0)} free`
+            : `${rule.name} (${rule.rule_type}) -€${Number(rule.amount).toFixed(2)}`,
+      )
+      .join("; ");
+
     await logOrderEvent(client, {
       orderId: order_id,
       eventType: ORDER_EVENTS.CREATED,
-      message:
-        "Order authorization records generated. Awaiting confirmation of client transaction settlement.",
+      message: offerSummary
+        ? `Order authorization records generated. Awaiting confirmation of client transaction settlement. Offers: ${offerSummary}`
+        : "Order authorization records generated. Awaiting confirmation of client transaction settlement.",
       metadata: {
         item_count: cartItems.length,
+        offers: appliedRules,
         customer: {
           firstName: customer?.firstName || "",
           lastName: customer?.lastName || "",

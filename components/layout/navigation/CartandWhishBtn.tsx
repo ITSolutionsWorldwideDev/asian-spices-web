@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { Heart, ShoppingCart } from "lucide-react";
-import { useCartStore } from "@/store/useCartStore";
+import { useCartLineCount } from "@/components/features/cart/useCartBundleGroups";
 
 const CartandWhishBtn = () => {
-  const { cart } = useCartStore();
-  const itemInCart = cart.length;
+  const itemInCart = useCartLineCount();
 
   return (
     <div className="flex shrink-0 items-center gap-1">

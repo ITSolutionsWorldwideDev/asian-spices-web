@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,10 +20,21 @@ import {
   MIN_ORDER_AMOUNT_EUR,
 } from "@/lib/commerce/pricing";
 import { resolveTaxRate } from "@/lib/commerce/tax";
+import BundleCartLine from "@/components/features/cart/BundleCartLine";
+import {
+  changeBundleCartQuantity,
+  setLeftoverCartQuantity,
+  useCartBundleGroups,
+} from "@/components/features/cart/useCartBundleGroups";
+import type { HomeBundleDeal } from "@/lib/commerce/home-bundles";
 
 const FALLBACK_IMAGE = "/images/placeholder.png";
 
-export default function Cart() {
+export default function Cart({
+  initialBundles,
+}: {
+  initialBundles?: HomeBundleDeal[];
+}) {
   const { cart, removeFromCart, clearCart, increaseQty, decreaseQty, setQty } =
     useCartStore();
 
@@ -35,6 +46,17 @@ export default function Cart() {
 
   const [shippingMethod, setShippingMethod] =
     useState<ShippingMethod>("standard");
+  const [ruleDiscountEur, setRuleDiscountEur] = useState(0);
+  const [freeBagCount, setFreeBagCount] = useState(0);
+  const [bundleNotices, setBundleNotices] = useState<
+    {
+      rule_id: string;
+      complete: boolean;
+      applied: boolean;
+      missing: { id: string; name: string; path: string }[];
+      products: { id: string; name: string }[];
+    }[]
+  >([]);
 
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
@@ -51,9 +73,67 @@ export default function Cart() {
     taxRulesLoaded,
   );
 
-  const itemInCart = cart.length;
+  const groupedCart = useCartBundleGroups(initialBundles);
+  const itemInCart = groupedCart.ready ? groupedCart.lineCount : cart.length;
+  const [bundleError, setBundleError] = useState("");
   const meetsMinOrder = subtotal >= MIN_ORDER_AMOUNT_EUR;
   const minOrderRemaining = Math.max(0, MIN_ORDER_AMOUNT_EUR - subtotal);
+  const cappedRuleDiscount = Math.min(ruleDiscountEur, Number(subtotal || 0));
+  const cartTotalAfterRules = Math.max(0, Number(subtotal || 0) - cappedRuleDiscount);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadRuleDiscount = async () => {
+      if (!cart.length) {
+        setRuleDiscountEur(0);
+        setFreeBagCount(0);
+        setBundleNotices([]);
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/checkout/discount-rules", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: cart.map((item) => ({
+              id: item.id,
+              quantity: item.quantity,
+              unitPrice: item.base_price,
+              category_id: item.category_id,
+            })),
+          }),
+        });
+        const data = await res.json();
+        if (!cancelled) {
+          setRuleDiscountEur(Number(data.amount) || 0);
+          const freeItems = Array.isArray(data.freeItems) ? data.freeItems : [];
+          setFreeBagCount(
+            freeItems.reduce(
+              (sum: number, item: { quantity?: number }) =>
+                sum + (Number(item.quantity) || 0),
+              0,
+            ),
+          );
+          setBundleNotices(
+            Array.isArray(data.bundleNotices) ? data.bundleNotices : [],
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setRuleDiscountEur(0);
+          setFreeBagCount(0);
+          setBundleNotices([]);
+        }
+      }
+    };
+
+    loadRuleDiscount();
+    return () => {
+      cancelled = true;
+    };
+  }, [cart]);
 
   const handleCheckout = () => {
     if (!meetsMinOrder) return;
@@ -92,7 +172,55 @@ export default function Cart() {
 
       <div className="container mx-auto px-1 py-4 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 bg-white">
         <div className="lg:col-span-2 space-y-6">
-          {cart.map((item) => {
+          {bundleError ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              {bundleError}
+            </p>
+          ) : null}
+          {!groupedCart.ready ? (
+            <p className="rounded-2xl border-2 border-gray-200 p-5 text-sm text-gray-500">
+              Loading cart...
+            </p>
+          ) : null}
+          {groupedCart.ready
+            ? groupedCart.bundles.map((group) => (
+            <BundleCartLine
+              key={group.deal.id}
+              group={group}
+              symbol={symbol}
+              rate={rate}
+              editable
+              onDecrease={() => {
+                setBundleError("");
+                void changeBundleCartQuantity(
+                  group.deal.id,
+                  -1,
+                  isLoggedIn,
+                  group.deal.products.map((product) => product.id),
+                ).catch((error) => setBundleError(error.message));
+              }}
+              onIncrease={() => {
+                setBundleError("");
+                void changeBundleCartQuantity(
+                  group.deal.id,
+                  1,
+                  isLoggedIn,
+                  group.deal.products.map((product) => product.id),
+                ).catch((error) => setBundleError(error.message));
+              }}
+              onRemove={() => {
+                setBundleError("");
+                void changeBundleCartQuantity(
+                  group.deal.id,
+                  "remove",
+                  isLoggedIn,
+                  group.deal.products.map((product) => product.id),
+                ).catch((error) => setBundleError(error.message));
+              }}
+            />
+          ))
+            : null}
+          {(groupedCart.ready ? groupedCart.items : []).map((item) => {
             const cleanPrice = Number(item.base_price || 0);
             const cleanQuantity = Number(item.quantity || 1);
 
@@ -127,6 +255,10 @@ export default function Cart() {
 
             const singleItemTotal = rate * cleanPrice;
             const lineCombinedTotal = rate * (cleanPrice * cleanQuantity);
+            const storedQuantity =
+              cart.find((entry) => entry.id.toString() === item.id.toString())
+                ?.quantity || cleanQuantity;
+            const reservedQuantity = Math.max(0, storedQuantity - cleanQuantity);
 
             // Same as checkout: category → global → 21% (after rules load)
             const rulePercent = taxRulesLoaded
@@ -242,7 +374,18 @@ export default function Cart() {
                       <button
                         type="button"
                         aria-label={`Decrease quantity of ${item.title}`}
-                        onClick={() => decreaseQty(item.id, isLoggedIn)}
+                        onClick={() => {
+                          if (reservedQuantity > 0) {
+                            void setLeftoverCartQuantity(
+                              item.id,
+                              cleanQuantity - 1,
+                              reservedQuantity,
+                              isLoggedIn,
+                            );
+                            return;
+                          }
+                          decreaseQty(item.id, isLoggedIn);
+                        }}
                         className="w-11 min-w-[44px] h-full flex items-center justify-center text-lg hover:bg-gray-100 active:bg-gray-200 transition cursor-pointer select-none"
                       >
                         −
@@ -260,6 +403,15 @@ export default function Cart() {
                           if (raw === "" || raw.includes(".") || raw.includes(",")) return;
                           const value = Math.floor(Number(raw));
                           if (!Number.isFinite(value) || value < 1) return;
+                          if (reservedQuantity > 0) {
+                            void setLeftoverCartQuantity(
+                              item.id,
+                              value,
+                              reservedQuantity,
+                              isLoggedIn,
+                            );
+                            return;
+                          }
                           setQty(item.id, value, isLoggedIn);
                         }}
                         className="w-14 text-center outline-none font-semibold text-sm"
@@ -278,7 +430,18 @@ export default function Cart() {
 
                       <button
                         type="button"
-                        onClick={() => removeFromCart(item.id, isLoggedIn)}
+                        onClick={() => {
+                          if (reservedQuantity > 0) {
+                            void setLeftoverCartQuantity(
+                              item.id,
+                              0,
+                              reservedQuantity,
+                              isLoggedIn,
+                            );
+                            return;
+                          }
+                          removeFromCart(item.id, isLoggedIn);
+                        }}
                         className="inline-flex min-h-[44px] items-center gap-1.5 py-2 px-1 text-sm font-medium text-red-500 cursor-pointer hover:text-red-700 transition-colors"
                       >
                         <Trash2 size={18} /> Remove
@@ -292,6 +455,39 @@ export default function Cart() {
         </div>
 
         <div className="bg-white border-2 border-gray-200 rounded-2xl p-6 h-fit space-y-4">
+          {bundleNotices.map((notice) => (
+            <div
+              key={notice.rule_id}
+              className={`rounded-lg border px-3 py-2 text-sm ${
+                notice.complete
+                  ? "border-green-200 bg-green-50 text-green-800"
+                  : "border-amber-200 bg-amber-50 text-amber-900"
+              }`}
+            >
+              {notice.applied ? (
+                <p className="font-medium">Bundle deal applied.</p>
+              ) : notice.complete ? (
+                <p className="font-medium">All bundle products are in the cart.</p>
+              ) : (
+                <p className="font-medium">
+                  Add{" "}
+                  {notice.missing.map((item, index) => (
+                    <span key={item.id}>
+                      {index > 0 ? ", " : ""}
+                      <Link href={item.path} className="underline">
+                        {item.name}
+                      </Link>
+                    </span>
+                  ))}{" "}
+                  to get the bundle deal.
+                </p>
+              )}
+              <p className="mt-1 text-xs">
+                Bundle: {notice.products.map((item) => item.name).join(", ")}
+              </p>
+            </div>
+          ))}
+
           <h2 className="font-semibold text-lg pt-2">Summary</h2>
 
           <div className="flex justify-between text-sm">
@@ -314,13 +510,30 @@ export default function Cart() {
             </span>
           </div>
 
+          {cappedRuleDiscount > 0 && (
+            <div className="flex justify-between text-sm text-green-600 font-medium">
+              <span>Offer discount</span>
+              <span>
+                -{symbol}
+                {(rate * cappedRuleDiscount).toFixed(2)}
+              </span>
+            </div>
+          )}
+
+          {freeBagCount > 0 && (
+            <div className="flex justify-between text-sm text-green-600 font-medium">
+              <span>Free bags</span>
+              <span>{freeBagCount} extra</span>
+            </div>
+          )}
+
           <hr className="my-2" />
 
           <div className="flex justify-between font-semibold text-xl">
             <h2>Order Total</h2>
             <span>
               {symbol}
-              {(rate * Number(subtotal || 0)).toFixed(2)}
+              {(rate * Number(cartTotalAfterRules || 0)).toFixed(2)}
             </span>
           </div>
 

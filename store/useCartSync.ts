@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 
 import { useCartStore } from "@/store/useCartStore";
 import { useGlobalStore } from "@/store/useGlobalStore";
+import { waitForBundleSaves } from "@/store/bundleCartQueue";
 
 export const useCartSync = () => {
   const { status } = useSession();
@@ -25,6 +26,7 @@ export const useCartSync = () => {
     if (status === "authenticated") {
       const syncCart = async () => {
         try {
+          await waitForBundleSaves();
           const cartRes = await fetch(`/api/cart?country=${currentCountryCode}`);
           if (cartRes.ok) {
             const dbCart = await cartRes.json();
@@ -38,7 +40,7 @@ export const useCartSync = () => {
               category_id: item.category_id ? String(item.category_id) : "",
               category_slug: item.category_slug || "",
               subcategory_slug: item.subcategory_slug || "",
-              stock: Number(item.stock || 0),
+              stock: item.stock == null ? undefined : Number(item.stock),
             }));
             setCart(formattedCart);
           }
@@ -76,6 +78,7 @@ export const useCartSync = () => {
         //    CART SYNC
         // =========================================================
 
+        await waitForBundleSaves();
         const cartRes = await fetch(`/api/cart?country=${currentCountryCode}`);
 
         if (cartRes.ok) {
@@ -91,7 +94,7 @@ export const useCartSync = () => {
             category_id: item.category_id ? String(item.category_id) : "",
             category_slug: item.category_slug || "",
             subcategory_slug: item.subcategory_slug || "",
-            stock: Number(item.stock || 0),
+            stock: item.stock == null ? undefined : Number(item.stock),
           }));
 
           // const localCart = useCartStore.getState().cart;

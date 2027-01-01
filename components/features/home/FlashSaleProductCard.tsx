@@ -111,7 +111,9 @@ export default function FlashSaleProductCard({
       const dtype = (p.discount_type || "").toLowerCase();
 
       let offBadge = "HOT DEAL";
-      if (dtype === "percentage" || dtype === "bulk") {
+      if (p.offer_badge) {
+        offBadge = String(p.offer_badge);
+      } else if (dtype === "percentage" || dtype === "bulk") {
         if (!Number.isNaN(discountValue) && discountValue > 0) {
           offBadge =
             discountValue >= 50 ? "HOT DEAL" : `${discountValue}% OFF`;
@@ -134,6 +136,14 @@ export default function FlashSaleProductCard({
         discount_type: p.discount_type,
         discount_value: p.discount_value,
         off: offBadge,
+        offer_only: !!p.offer_only,
+        offer_badge: p.offer_badge || null,
+        offer_hint: p.offer_hint || null,
+        offer_rule_type: p.offer_rule_type || null,
+        offer_amount_type: p.offer_amount_type || null,
+        offer_amount_value:
+          p.offer_amount_value != null ? Number(p.offer_amount_value) : null,
+        total_available_stock: p.total_available_stock,
         description: stripHtml(p.description || ""),
         // Highlights/benefits can contain HTML — strip so hover tags show plain text
         qualities: Array.isArray(p.highlights) && p.highlights.length
@@ -235,9 +245,38 @@ export default function FlashSaleProductCard({
 
           let realPrice: number | null = baseWithTax;
           let greenDbSale = 0;
+          const offerAmount = Number(item.offer_amount_value);
+          const offerAmountType = item.offer_amount_type || "";
 
           if (baseWithTax != null) {
-            if (
+            if (item.offer_only) {
+              if (
+                item.offer_rule_type === "simple" &&
+                offerAmountType === "percentage" &&
+                offerAmount > 0 &&
+                offerAmount < 100
+              ) {
+                realPrice = Number(
+                  (baseWithTax * (1 - offerAmount / 100)).toFixed(2),
+                );
+              } else if (
+                item.offer_rule_type === "simple" &&
+                offerAmountType === "fixed" &&
+                offerAmount > 0
+              ) {
+                realPrice = Number(
+                  Math.max(0, baseWithTax - offerAmount).toFixed(2),
+                );
+              } else if (
+                item.offer_rule_type === "simple" &&
+                offerAmountType === "sale_price" &&
+                offerAmount > 0 &&
+                offerAmount < baseWithTax
+              ) {
+                // Rule sale prices apply to the VAT-inclusive cart price
+                realPrice = Number(offerAmount.toFixed(2));
+              }
+            } else if (
               hasDiscountMeta &&
               (dtype === "percentage" || dtype === "bulk") &&
               discountValue < 100
@@ -264,7 +303,21 @@ export default function FlashSaleProductCard({
           }
 
           let badgeText = item.off;
-          if (dtype === "fixed" && hasDiscountMeta) {
+          if (item.offer_badge) {
+            badgeText = item.offer_badge;
+            if (
+              item.offer_only &&
+              offerAmountType === "fixed" &&
+              offerAmount > 0
+            ) {
+              const converted = offerAmount * rate;
+              const formatted =
+                converted % 1 === 0
+                  ? converted.toFixed(0)
+                  : converted.toFixed(2);
+              badgeText = `${symbol}${formatted} OFF`;
+            }
+          } else if (dtype === "fixed" && hasDiscountMeta) {
             const converted = discountValue * rate;
             const formatted =
               converted % 1 === 0
@@ -294,7 +347,10 @@ export default function FlashSaleProductCard({
                 {/* Badges Container */}
                 <div className="absolute left-2.5 top-2.5 z-20 pointer-events-none sm:left-4 sm:top-4">
                   {badgeText && (
-                    <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm flex items-center sm:px-2.5 sm:py-1 sm:text-xs">
+                    <span
+                      className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm flex items-center sm:px-2.5 sm:py-1 sm:text-xs"
+                      title={item.offer_hint || badgeText}
+                    >
                       <Tag className="mr-1 w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                       <span>{badgeText}</span>
                     </span>
@@ -412,7 +468,8 @@ export default function FlashSaleProductCard({
                       {
                         id: item.id,
                         title: item.title,
-                        base_price: realPrice,
+                        // Offer-only cards keep the original VAT price; cart/checkout apply the rule once
+                        base_price: item.offer_only ? baseWithTax : realPrice,
                         oldPrice: baseWithTax,
                         discount_value: Number(item.discount_value || 0),
                         discount_type: item.discount_type,

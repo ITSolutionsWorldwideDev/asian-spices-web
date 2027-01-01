@@ -6,6 +6,7 @@ import Header from "./Header";
 // import AnnouncementBar from "./AnnouncementBar";
 // import Collections from "./Collections";
 import FlashSale from "./FlashSale";
+import BundleDeals from "./BundleDeals";
 import ExploreTheCollection from "./ExploreTheCollection";
 import { getHomePageData } from "@/lib/dbactions/home";
 import { getTaxRules } from "@/lib/dbactions/tax-rules";
@@ -43,6 +44,7 @@ export default async function Homei() {
     exploreProducts,
     recipes: homeRecipes,
     reviews: homeReviews,
+    bundleDeals = [],
   } = home;
 
   return (
@@ -70,6 +72,10 @@ export default async function Homei() {
               /> */}
               <FlashSale
                 initialProducts={flashSaleProducts}
+                initialTaxRules={initialTaxRules}
+              />
+              <BundleDeals
+                initialBundles={bundleDeals}
                 initialTaxRules={initialTaxRules}
               />
               <ExploreTheCollection
