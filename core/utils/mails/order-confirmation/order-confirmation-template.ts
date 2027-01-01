@@ -657,7 +657,7 @@ export function generateOrderConfirmationEmailHtml(data: OrderConfirmationEmailD
                       <a href="https://www.instagram.com/asianspicessocial/" target="_blank" style="color: #0284c7; text-decoration: underline; margin-right: 14px;">Instagram</a>
                       <a href="https://www.tiktok.com/@asianspices.online?lang=en" target="_blank" style="color: #0284c7; text-decoration: underline; margin-right: 14px;">TikTok</a>
                       <a href="https://www.facebook.com/asianspices.online/" target="_blank" style="color: #0284c7; text-decoration: underline; margin-right: 14px;">Facebook</a>
-                      <a href="https://www.youtube.com/@AsianSpices-p5c" target="_blank" style="color: #0284c7; text-decoration: underline;">YouTube</a>
+                      <a href="https://www.youtube.com/@asianspices.online" target="_blank" style="color: #0284c7; text-decoration: underline;">YouTube</a>
                     </div>
                     -->
 
@@ -678,14 +678,27 @@ export function generateOrderConfirmationEmailHtml(data: OrderConfirmationEmailD
               </h2>
 
               <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                <!-- FAQ Item 1 -->
                 <tr>
-                  <td style="padding: 12px 0; border-top: 1px solid #f1f2f5; font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 13px; font-weight: 700; color: #18181b;">
-                    <span style="color: #71717a; margin-right: 6px;">&#9656;</span> Kan ik mijn bestelling nog wijzigen of annuleren?
+                  <td style="padding: 12px 0 8px 0; border-top: 1px solid #f1f2f5;">
+                    <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 13px; font-weight: 800; color: #18181b; margin-bottom: 6px;">
+                      <span style="color: #71717a; margin-right: 4px;">&#9662;</span> Kan ik mijn bestelling nog wijzigen of annuleren?
+                    </div>
+                    <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 12px; line-height: 18px; color: #52525b;">
+                      U kunt uw bestelling binnen 2 uur na het plaatsen annuleren via uw account of door contact op te nemen met onze klantenservice. Daarna wordt uw bestelling verwerkt voor verzending en kan deze niet meer worden gewijzigd.
+                    </div>
                   </td>
                 </tr>
+
+                <!-- FAQ Item 2 -->
                 <tr>
-                  <td style="padding: 12px 0; border-top: 1px solid #f1f2f5; font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 13px; font-weight: 700; color: #18181b;">
-                    <span style="color: #71717a; margin-right: 6px;">&#9656;</span> Kan ik het bezorgadres nog aanpassen?
+                  <td style="padding: 12px 0; border-top: 1px solid #f1f2f5; border-bottom: 1px solid #f1f2f5;">
+                    <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 13px; font-weight: 800; color: #18181b; margin-bottom: 6px;">
+                      <span style="color: #71717a; margin-right: 4px;">&#9662;</span> Kan ik het bezorgadres nog aanpassen?
+                    </div>
+                    <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 12px; line-height: 18px; color: #52525b;">
+                      Nee, om veiligheids- en fraudepreventieredenen kan het bezorgadres niet meer worden aangepast zodra de bestelling is bevestigd.
+                    </div>
                   </td>
                 </tr>
               </table>
@@ -847,12 +860,12 @@ export function generateOrderConfirmationEmailHtml(data: OrderConfirmationEmailD
                                 <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="border-collapse: collapse;">
                                   <tr>
                                     <td valign="middle" align="center" style="padding-right: 7px; line-height: 1;">
-                                      <a href="https://www.youtube.com/@AsianSpices-p5c" target="_blank" style="text-decoration: none; display: inline-block;">
+                                      <a href="https://www.youtube.com/@asianspices.online" target="_blank" style="text-decoration: none; display: inline-block;">
                                         <img src="${youtubeIconSrc}" alt="YouTube" width="16" height="16" style="display: block; outline: none; width: 16px; height: 16px;" />
                                       </a>
                                     </td>
                                     <td valign="middle" align="left" style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 12px; font-weight: 700; color: #18181b; line-height: 16px; white-space: nowrap;">
-                                      <a href="https://www.youtube.com/@AsianSpices-p5c" target="_blank" style="text-decoration: none; color: #18181b; display: inline-block;">
+                                      <a href="https://www.youtube.com/@asianspices.online" target="_blank" style="text-decoration: none; color: #18181b; display: inline-block;">
                                         YouTube
                                       </a>
                                     </td>
@@ -965,6 +978,13 @@ HOE NU VERDER?
 1. Verzending: Zodra uw bestelling ons magazijn verlaat, ontvangt u een e-mail met Track & Trace-code.
 2. Factuur: Uw btw-factuur is beschikbaar in uw account zodra het pakket is overgedragen.
 3. Status inzien: Bekijk de voortgang 24/7 via uw persoonlijke accountomgeving.
+
+--------------------------------------------------
+VEELGESTELDE VRAGEN
+- Kan ik mijn bestelling nog wijzigen of annuleren?
+  U kunt uw bestelling binnen 2 uur na het plaatsen annuleren via uw account of door contact op te nemen met onze klantenservice. Daarna wordt uw bestelling verwerkt voor verzending.
+- Kan ik het bezorgadres nog aanpassen?
+  Nee, om veiligheids- en fraudepreventieredenen kan het bezorgadres niet meer worden aangepast zodra de bestelling is bevestigd.
 
 --------------------------------------------------
 ASIAN SPICES KITCHEN

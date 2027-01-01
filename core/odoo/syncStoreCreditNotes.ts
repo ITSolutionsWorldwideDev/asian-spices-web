@@ -1,6 +1,8 @@
 import { pool } from "@/core/db";
 import { sendEmail } from "@/core/email";
+import { generateCreditNoteEmailHtml } from "@/core/utils/mails";
 import { odooExecute } from "./client";
+import { createCreditNotePdfToken } from "./creditNoteToken";
 import { syncPaidOrderToOdoo } from "./syncOrder";
 
 const DEFAULT_STORE_COUNTRY = "NL";
@@ -170,9 +172,14 @@ export async function ensureOdooStorePartner(
  */
 export async function runTwoHourStoreCreditNoteSync(options?: {
   windowHours?: number;
+  windowMinutes?: number;
   skipOrderSync?: boolean;
 }) {
-  const windowHours = Math.max(1, options?.windowHours ?? 2);
+  const windowMinutes = Math.max(
+    1,
+    options?.windowMinutes ?? Math.round((options?.windowHours ?? 2) * 60),
+  );
+  const windowHours = Number((windowMinutes / 60).toFixed(2));
 
   // Ensure Credit Note tracking columns exist if run against an unmigrated DB
   await pool.query(`
@@ -181,7 +188,7 @@ export async function runTwoHourStoreCreditNoteSync(options?: {
       ADD COLUMN IF NOT EXISTS odoo_credit_note_synced_at TIMESTAMPTZ;
   `);
 
-  // Fetch eligible store-assigned paid orders in the 2-hour window not yet added to a Credit Note.
+  // Fetch eligible store-assigned paid orders in the lookback window not yet added to a Credit Note.
   // Falls back to order_item_allocations when split routing leaves store_orders.store_id null.
   const ordersRes = await pool.query<WindowOrderRow>(
     `SELECT
@@ -203,17 +210,18 @@ export async function runTwoHourStoreCreditNoteSync(options?: {
        AND o.order_status != 'cancelled'
        AND COALESCE(o.current_store_id, o.store_id, alloc.store_id) IS NOT NULL
        AND COALESCE(o.odoo_credit_note_id, 0) = 0
-       AND o.created_at >= NOW() - ($1::int * INTERVAL '1 hour')
+       AND o.created_at >= NOW() - ($1::int * INTERVAL '1 minute')
      ORDER BY o.created_at ASC`,
-    [windowHours],
+    [windowMinutes],
   );
 
   if (ordersRes.rowCount === 0) {
     return {
       windowHours,
+      windowMinutes,
       ordersFound: 0,
       creditNotesCreated: [],
-      message: "No new store orders to credit in this 2-hour window.",
+      message: `No new store orders to credit in this ${windowMinutes}-minute window.`,
     };
   }
 
@@ -311,13 +319,10 @@ export async function runTwoHourStoreCreditNoteSync(options?: {
       );
 
       for (const item of itemsRes.rows) {
+        // DB item.price is tax-inclusive; divide by exact Odoo VAT multiplier (1.09 or 1.21)
         const taxPercent = resolveTaxPercent(item.tax_rate);
-        const dbTaxDecimal =
-          Number(item.tax_rate || 0) > 0 && Number(item.tax_rate) < 1
-            ? Number(item.tax_rate)
-            : taxPercent / 100;
         const unitPriceExclVat = Number(
-          (Number(item.price || 0) / (1 + dbTaxDecimal)).toFixed(4),
+          (Number(item.price || 0) / (1 + taxPercent / 100)).toFixed(4),
         );
         const taxId = taxPercent === 21 ? tax21Id : tax9Id;
 
@@ -429,21 +434,35 @@ export async function runTwoHourStoreCreditNoteSync(options?: {
 
   return {
     windowHours,
+    windowMinutes,
     ordersFound: ordersRes.rowCount,
     orderSyncErrors,
     creditNotesCreated: createdCreditNotes,
   };
 }
 
+function formatDutchDate(value: Date | string | false | null | undefined): string {
+  if (!value) return "-";
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString("nl-NL", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 /**
  * Review & Approval Step:
- * Posts an approved Draft Credit Note in Odoo and emails the official PDF to the store's email.
+ * Posts an approved Draft Credit Note in Odoo and emails the Dutch Finance Credit Note
+ * notice with a signed PDF download link to the partner store.
  */
 export async function approveAndSendCreditNote(params: {
   creditNoteId: number;
   overrideEmail?: string;
+  downloadBaseUrl?: string;
 }) {
-  const { creditNoteId, overrideEmail } = params;
+  const { creditNoteId, overrideEmail, downloadBaseUrl } = params;
   const { odooContext } = await resolveCompanyAndCurrency();
 
   const moves = await odooExecute<
@@ -457,6 +476,8 @@ export async function approveAndSendCreditNote(params: {
       invoice_date: string | false;
       x_cn_number: string | false;
       x_payment_date: string | false;
+      x_refund_method: string | false;
+      x_payout_bank_id: [number, string] | false;
     }>
   >(
     "account.move",
@@ -473,6 +494,8 @@ export async function approveAndSendCreditNote(params: {
         "invoice_date",
         "x_cn_number",
         "x_payment_date",
+        "x_refund_method",
+        "x_payout_bank_id",
       ],
       context: odooContext,
     },
@@ -519,68 +542,73 @@ export async function approveAndSendCreditNote(params: {
 
   const cnLabel = String(move.x_cn_number || move.name || `CN-${creditNoteId}`);
 
-  // Download official Odoo PDF when ODOO_PASSWORD / ODOO_WEB_PASSWORD is configured
-  let pdfBuffer: Buffer | null = null;
-  const webPassword = process.env.ODOO_WEB_PASSWORD || process.env.ODOO_PASSWORD;
-  const odooUrl = process.env.ODOO_URL;
-  const odooDb = process.env.ODOO_DB;
-  const odooUser = process.env.ODOO_USERNAME;
+  // Collect order date window from PostgreSQL for {{Period_Start}} - {{Period_End}}
+  const periodRes = await pool.query<{ min_date: Date | null; max_date: Date | null }>(
+    `SELECT MIN(created_at) AS min_date, MAX(created_at) AS max_date
+     FROM store_orders
+     WHERE odoo_credit_note_id = $1`,
+    [creditNoteId],
+  );
+  const periodStart = formatDutchDate(periodRes.rows[0]?.min_date || move.invoice_date);
+  const periodEnd = formatDutchDate(periodRes.rows[0]?.max_date || move.invoice_date);
 
-  if (webPassword && odooUrl && odooDb && odooUser) {
+  // Collect payout bank holder and IBAN from Odoo res.partner.bank
+  const payoutBankId = Array.isArray(move.x_payout_bank_id) ? move.x_payout_bank_id[0] : null;
+  const payoutBankLabel = Array.isArray(move.x_payout_bank_id) ? move.x_payout_bank_id[1] : "";
+  let payoutAccountHolder = partnerName;
+  let payoutIban = payoutBankLabel || "-";
+
+  if (payoutBankId) {
     try {
-      const authRes = await fetch(`${odooUrl}/web/session/authenticate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          params: { db: odooDb, login: odooUser, password: webPassword },
-        }),
+      const banks = await odooExecute<
+        Array<{ account_number?: string | false; holder_name?: string | false; bank_name?: string | false }>
+      >("res.partner.bank", "read", [[payoutBankId]], {
+        fields: ["account_number", "holder_name", "bank_name"],
       });
-      const cookie = authRes.headers.get("set-cookie")?.split(";")[0];
-      if (cookie) {
-        const pdfRes = await fetch(
-          `${odooUrl}/report/pdf/asian_spices_credit_note.report_credit_note_document/${creditNoteId}`,
-          { headers: { Cookie: cookie } },
-        );
-        if (pdfRes.ok) {
-          pdfBuffer = Buffer.from(await pdfRes.arrayBuffer());
-        }
+      if (banks?.[0]) {
+        if (banks[0].holder_name) payoutAccountHolder = String(banks[0].holder_name);
+        const iban = banks[0].account_number ? String(banks[0].account_number) : "";
+        const bankName = banks[0].bank_name ? String(banks[0].bank_name) : "";
+        if (iban && bankName) payoutIban = `${iban} - ${bankName}`;
+        else if (iban) payoutIban = iban;
       }
-    } catch (pdfErr) {
-      console.warn("[Credit Note PDF Fetch Warning]:", pdfErr);
+    } catch {
+      // Fallback to x_payout_bank_id display label if optional custom fields are unavailable
     }
   }
+
+  const baseUrl = (
+    downloadBaseUrl ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXTAUTH_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://www.asianspices.online")
+  ).replace(/\/+$/, "");
+
+  const pdfToken = createCreditNotePdfToken(creditNoteId);
+  const pdfDownloadUrl = `${baseUrl}/api/credit-notes/${creditNoteId}/pdf?token=${pdfToken}`;
+  const totalAmountEur = Math.abs(Number(move.amount_total || 0))
+    .toFixed(2)
+    .replace(".", ",");
+
+  const html = generateCreditNoteEmailHtml({
+    partnerName,
+    periodStart,
+    periodEnd,
+    totalAmountEur,
+    cnNumber: cnLabel,
+    cnDate: formatDutchDate(move.invoice_date),
+    paymentDate: formatDutchDate(move.x_payment_date),
+    refundMethod: String(move.x_refund_method || "BANK"),
+    payoutAccountHolder,
+    payoutIban,
+    pdfDownloadUrl,
+  });
 
   const emailResult = await sendEmail({
     to: recipientEmail,
     fromAccount: "billing",
-    subject: `Asian Spices Partner Credit Note ${cnLabel}`,
-    html: `
-      <div style="font-family: Arial, sans-serif; color: #222; line-height: 1.6;">
-        <h2 style="margin-bottom: 8px;">Asian Spices Partner Credit Note</h2>
-        <p>Dear ${partnerName},</p>
-        <p>Your Credit Note <strong>${cnLabel}</strong> has been reviewed and approved.</p>
-        <ul>
-          <li><strong>Credit Note Number:</strong> ${cnLabel}</li>
-          <li><strong>Credit Note Date:</strong> ${move.invoice_date || "-"}</li>
-          <li><strong>Scheduled Payment Date:</strong> ${move.x_payment_date || "-"}</li>
-          <li><strong>Total Amount:</strong> EUR ${Number(move.amount_total || 0).toFixed(2)}</li>
-        </ul>
-        <p>${pdfBuffer ? "Please find your official Credit Note PDF attached." : "Please log in to your portal or contact finance@asianspices.online if you need a PDF copy."}</p>
-        <p>Best regards,<br/>Asian Spices Finance</p>
-      </div>
-    `,
-    ...(pdfBuffer
-      ? {
-          attachments: [
-            {
-              filename: `${cnLabel}.pdf`,
-              content: pdfBuffer,
-              contentType: "application/pdf",
-            },
-          ],
-        }
-      : {}),
+    subject: `Goedgekeurde Creditnota ${cnLabel} - Asian Spices Finance`,
+    html,
   });
 
   return {
@@ -589,7 +617,7 @@ export async function approveAndSendCreditNote(params: {
     cnNumber: cnLabel,
     state: "posted",
     sentTo: recipientEmail,
-    pdfAttached: Boolean(pdfBuffer),
+    pdfDownloadUrl,
     emailResult,
   };
 }

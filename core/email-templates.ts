@@ -1516,6 +1516,8 @@ support@asianspices.online`;
 </body>
 </html>`;
 
+
+
         const confirmationText = `We hebben uw bericht ontvangen - Asian Spices
 
 Beste ${greetingName},

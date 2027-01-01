@@ -73,6 +73,7 @@ export const getProductBySlug = async (
       p.category_id,
       p.subcategory_id,
       p.brand_id,
+      b.name AS brand_name,
       p.created_at,
       p.updated_at,
       p.search_vector,
@@ -136,6 +137,8 @@ export const getProductBySlug = async (
       ON p.category_id = c.id
     LEFT JOIN store_subcategories sc
       ON sc.id = p.subcategory_id
+    LEFT JOIN store_brands b
+      ON b.brand_id = p.brand_id
     LEFT JOIN store_product_images pi 
       ON pi.product_id = p.id
     LEFT JOIN media m 
@@ -159,6 +162,7 @@ export const getProductBySlug = async (
       p.category_id, 
       p.subcategory_id, 
       p.brand_id, 
+      b.name,
       p.created_at, 
       p.updated_at, 
       p.search_vector,

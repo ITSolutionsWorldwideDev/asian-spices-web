@@ -226,6 +226,7 @@ export default function ProductDesc({
   const subtitle = product.country_of_origin
     ? `From ${product.country_of_origin}`
     : null;
+  const brandName = String(product.brand_name || "").trim() || null;
 
   // Quality chip: only show product.badge when it is not a sale label
   const qualityChip =
@@ -321,10 +322,19 @@ export default function ProductDesc({
               {product.name}
               {product.weight ? ` ${product.weight}` : ""}
             </h1>
-            {subtitle ? (
-              <p className="text-sm text-[#6B7280] sm:text-[0.95rem]">
-                {subtitle}
-              </p>
+            {subtitle || brandName ? (
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[#6B7280] sm:text-[0.95rem]">
+                {brandName ? (
+                  <span>
+                    Brand:{" "}
+                    <span className="font-semibold text-[#1F2937]">
+                      {brandName}
+                    </span>
+                  </span>
+                ) : null}
+                {brandName && subtitle ? <span aria-hidden>·</span> : null}
+                {subtitle ? <span>{subtitle}</span> : null}
+              </div>
             ) : null}
           </div>
 

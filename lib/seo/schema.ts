@@ -32,7 +32,7 @@ const BUSINESS = {
     "https://www.facebook.com/asianspices.online/",
     "https://www.instagram.com/asianspicessocial/",
     "https://www.tiktok.com/@asianspices.online?lang=en",
-    "https://www.youtube.com/@AsianSpices-p5c",
+    "https://www.youtube.com/@asianspices.online",
     "https://x.com/asianspicee50",
   ],
 };
@@ -150,6 +150,7 @@ export type ProductForSchema = {
   category_name?: string | null;
   category_slug?: string | null;
   subcategory_slug?: string | null;
+  brand_name?: string | null;
   country_of_origin?: string | null;
   images?: { url: string; is_primary?: boolean }[];
 };
@@ -204,7 +205,7 @@ export function getProductJsonLd(
       : {}),
     brand: {
       "@type": "Brand",
-      name: SITE_NAME,
+      name: product.brand_name || SITE_NAME,
     },
     offers: {
       "@type": "Offer",
@@ -255,20 +256,91 @@ function minutesToIsoDuration(minutes?: number | string | null): string | undefi
   return `PT${Math.round(value)}M`;
 }
 
+function extractYoutubeVideoId(
+  videoId?: string | null,
+  youtubeUrl?: string | null,
+): string | null {
+  if (videoId && videoId.trim()) return videoId.trim();
+  if (!youtubeUrl) return null;
+  const match = youtubeUrl.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/,
+  );
+  return match?.[1] || null;
+}
+
+function normalizeSchemaImageUrl(
+  rawUrl?: string | null,
+  youtubeVideoId?: string | null,
+  youtubeUrl?: string | null,
+): string {
+  const cleaned = (rawUrl || "").trim();
+  if (cleaned) {
+    // Fix malformed URLs stored without "://" (e.g. "httpsimg.youtube.com/...")
+    const fixedProto = cleaned.replace(/^(https?)([a-z0-9])/i, "$1://$2");
+    if (/^https?:\/\//i.test(fixedProto) || fixedProto.startsWith("/")) {
+      return absoluteUrl(fixedProto);
+    }
+  }
+  const ytId = extractYoutubeVideoId(youtubeVideoId, youtubeUrl);
+  if (ytId) {
+    return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+  }
+  return absoluteUrl("/assets/as-thumbnail.png");
+}
+
+function buildRecipeNutrition(
+  nutrition?: RecipeNutrientForSchema[] | null,
+): Record<string, unknown> | undefined {
+  if (!nutrition?.length) return undefined;
+
+  const findVal = (regex: RegExp) => {
+    const item = nutrition.find((n) => regex.test(n.nutrient_name || ""));
+    if (!item || item.value === null || item.value === undefined || item.value === "") {
+      return undefined;
+    }
+    return `${item.value} ${item.unit || ""}`.trim();
+  };
+
+  const map: Record<string, string | undefined> = {
+    calories: findVal(/calor/i),
+    proteinContent: findVal(/protein|eiwit/i),
+    carbohydrateContent: findVal(/carb|koolhydr/i),
+    fatContent: findVal(/^fat$|total\s*fat|vet/i),
+    fiberContent: findVal(/fiber|fibre|vezel/i),
+    sugarContent: findVal(/sugar|suiker/i),
+    sodiumContent: findVal(/sodium|natrium|salt|zout/i),
+  };
+
+  const filtered = Object.fromEntries(
+    Object.entries(map).filter(([, v]) => Boolean(v)),
+  );
+  if (Object.keys(filtered).length === 0) return undefined;
+
+  return {
+    "@type": "NutritionInformation",
+    ...filtered,
+  };
+}
+
 export type RecipeForSchema = {
   id: string;
   title: string;
   slug: string;
   short_description?: string | null;
   seo_description?: string | null;
+  seo_keywords?: string | null;
   content?: string | null;
   thumbnail_url?: string | null;
+  youtube_url?: string | null;
+  youtube_video_id?: string | null;
   origin?: string | null;
   preparation_time?: number | string | null;
   cooking_time?: number | string | null;
   servings?: number | string | null;
   category_name?: string | null;
+  category_slug?: string | null;
   created_at?: string | Date | null;
+  tags?: { name: string }[];
   ingredients?: {
     ingredient_name: string;
     quantity?: number | string | null;
@@ -287,12 +359,13 @@ export type RecipeNutrientForSchema = {
   unit: string | null;
 };
 
-/** Recipe (+ AggregateRating, when there are real reviews) JSON-LD. */
+/** Recipe (+ VideoObject, NutritionInformation, AggregateRating) JSON-LD. */
 export function getRecipeJsonLd(
   recipe: RecipeForSchema,
   nutrition?: RecipeNutrientForSchema[] | null,
   reviewStats?: SchemaReviewStats,
 ) {
+  const base = getSiteBaseUrl();
   const url = absoluteUrl(getRecipePath(recipe.slug));
 
   const description =
@@ -323,26 +396,64 @@ export function getRecipeJsonLd(
       position: step.step_number || index + 1,
       name: step.step_title || `Step ${step.step_number || index + 1}`,
       text: stripHtml(step.step_description || step.step_title || ""),
+      url: `${url}#step-${step.step_number || index + 1}`,
     }))
     .filter((step) => step.text);
 
-  const calories = (nutrition || []).find((n) =>
-    /calor/i.test(n.nutrient_name || ""),
+  const ytId = extractYoutubeVideoId(recipe.youtube_video_id, recipe.youtube_url);
+  const primaryImage = normalizeSchemaImageUrl(
+    recipe.thumbnail_url,
+    recipe.youtube_video_id,
+    recipe.youtube_url,
   );
+  const images = ytId
+    ? Array.from(
+        new Set([
+          primaryImage,
+          `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
+        ]),
+      )
+    : [primaryImage];
+
+  const keywordSet = new Set<string>();
+  if (recipe.seo_keywords) {
+    for (const k of recipe.seo_keywords.split(",")) {
+      const trimmed = k.trim();
+      if (trimmed) keywordSet.add(trimmed);
+    }
+  }
+  for (const tag of recipe.tags || []) {
+    if (tag?.name?.trim()) keywordSet.add(tag.name.trim());
+  }
+  const keywords = Array.from(keywordSet).join(", ");
+
+  const nutritionObj = buildRecipeNutrition(nutrition);
 
   const json: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Recipe",
     "@id": `${url}#recipe`,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": url,
+    },
     name: recipe.title,
     description: description.slice(0, 5000),
     url,
-    ...(recipe.thumbnail_url
-      ? { image: [absoluteUrl(recipe.thumbnail_url)] }
-      : {}),
+    image: images,
     author: {
       "@type": "Organization",
       name: SITE_NAME,
+      url: base,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: base,
+      logo: {
+        "@type": "ImageObject",
+        url: absoluteUrl(BUSINESS.logoPath),
+      },
     },
     ...(recipe.created_at
       ? { datePublished: new Date(recipe.created_at).toISOString() }
@@ -355,15 +466,24 @@ export function getRecipeJsonLd(
       ? { recipeCategory: recipe.category_name }
       : {}),
     recipeCuisine: recipe.origin || "Asian",
+    ...(keywords ? { keywords } : {}),
     ...(recipeIngredient.length ? { recipeIngredient } : {}),
     ...(recipeInstructions.length
       ? { recipeInstructions }
       : {}),
-    ...(calories && calories.value
+    ...(nutritionObj ? { nutrition: nutritionObj } : {}),
+    ...(ytId
       ? {
-          nutrition: {
-            "@type": "NutritionInformation",
-            calories: `${calories.value} ${calories.unit || "kcal"}`,
+          video: {
+            "@type": "VideoObject",
+            name: recipe.title,
+            description: description.slice(0, 5000),
+            thumbnailUrl: [`https://img.youtube.com/vi/${ytId}/hqdefault.jpg`],
+            contentUrl: `https://www.youtube.com/watch?v=${ytId}`,
+            embedUrl: `https://www.youtube.com/embed/${ytId}`,
+            ...(recipe.created_at
+              ? { uploadDate: new Date(recipe.created_at).toISOString() }
+              : {}),
           },
         }
       : {}),
@@ -373,6 +493,115 @@ export function getRecipeJsonLd(
   if (aggregateRating) json.aggregateRating = aggregateRating;
 
   return json;
+}
+
+/** BreadcrumbList JSON-LD for individual /recipes/[slug] pages. */
+export function getRecipeBreadcrumbJsonLd(recipe: {
+  title: string;
+  slug: string;
+  category_name?: string | null;
+  category_slug?: string | null;
+}) {
+  const base = getSiteBaseUrl();
+  const items: Array<Record<string, unknown>> = [
+    { "@type": "ListItem", position: 1, name: "Home", item: `${base}/` },
+    { "@type": "ListItem", position: 2, name: "Recipes", item: `${base}/recipes` },
+  ];
+
+  if (recipe.category_name && recipe.category_slug) {
+    items.push({
+      "@type": "ListItem",
+      position: 3,
+      name: recipe.category_name,
+      item: `${base}/recipes?category=${encodeURIComponent(recipe.category_slug)}`,
+    });
+  }
+
+  items.push({
+    "@type": "ListItem",
+    position: items.length + 1,
+    name: recipe.title,
+    item: absoluteUrl(getRecipePath(recipe.slug)),
+  });
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items,
+  };
+}
+
+/** CollectionPage + ItemList + BreadcrumbList JSON-LD for /recipes listing page. */
+export function getRecipesCollectionJsonLd(
+  recipes: Array<{
+    title?: string | null;
+    slug?: string | null;
+    thumbnail_url?: string | null;
+    youtube_video_id?: string | null;
+    youtube_url?: string | null;
+  }>,
+  options?: { category?: string; tag?: string; search?: string },
+) {
+  const base = getSiteBaseUrl();
+  const pageUrl = options?.category
+    ? `${base}/recipes?category=${encodeURIComponent(options.category)}`
+    : `${base}/recipes`;
+
+  const validRecipes = (recipes || []).filter(
+    (r): r is { title: string; slug: string; thumbnail_url?: string | null; youtube_video_id?: string | null; youtube_url?: string | null } =>
+      Boolean(r?.title && r?.slug),
+  );
+
+  const breadcrumbItems: Array<Record<string, unknown>> = [
+    { "@type": "ListItem", position: 1, name: "Home", item: `${base}/` },
+    { "@type": "ListItem", position: 2, name: "Recipes", item: `${base}/recipes` },
+  ];
+  if (options?.category) {
+    breadcrumbItems.push({
+      "@type": "ListItem",
+      position: 3,
+      name: options.category,
+      item: pageUrl,
+    });
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${pageUrl}#collection`,
+        name: "Asian Recipes | Asian Spices",
+        description:
+          "Discover authentic Asian recipes - from Indian curries to Chinese stir-fries - made with real ingredients.",
+        url: pageUrl,
+        isPartOf: {
+          "@type": "WebSite",
+          name: SITE_NAME,
+          url: base,
+        },
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: validRecipes.length,
+          itemListElement: validRecipes.map((recipe, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            url: absoluteUrl(getRecipePath(recipe.slug)),
+            name: recipe.title,
+            image: normalizeSchemaImageUrl(
+              recipe.thumbnail_url,
+              recipe.youtube_video_id,
+              recipe.youtube_url,
+            ),
+          })),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: breadcrumbItems,
+      },
+    ],
+  };
 }
 
 /** MobileApplication + BreadcrumbList JSON-LD for /download-app. */

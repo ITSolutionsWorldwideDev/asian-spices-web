@@ -95,6 +95,7 @@ const Nav: React.FC<NavProps> = ({ initialShopCategories = [] }) => {
           className="notranslate flex shrink-0 items-center gap-1.5 sm:gap-2.5"
           translate="no"
         >
+          <UpperSelection variant="countryOnly" />
           <GoogleTranslateButton />
           <Link
             href="/cart"
@@ -167,29 +168,20 @@ const Nav: React.FC<NavProps> = ({ initialShopCategories = [] }) => {
     </div>
   );
 
-  // Spacer under the floating mobile bottom nav so content is not covered
-  const mobileBottomSpacer = (
-    <div
-      className="h-[4.75rem] shrink-0 nav:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      aria-hidden
-    />
-  );
-
-  // Portals keep the bar above page stacking contexts after JS loads.
+  // Portals keep the fixed bars above page stacking contexts after JS loads.
   // Without JS, render inline so the nav is still in the HTML.
+  // Both elements are position:fixed, so neither takes flow space at the top.
   const chrome = (
     <>
       {bar}
-      {mobileBottomSpacer}
       <MobileBottomNav />
     </>
   );
 
   return (
     <>
-      {/* Reserves header height so content does not jump under the fixed bar */}
-      <div className="h-[7rem] shrink-0 sm:h-[7.5rem] md:h-[8rem] nav:h-28" aria-hidden />
+      {/* Reserves fixed header height so content does not sit under the top bar */}
+      <div className="h-[7rem] shrink-0 sm:h-[7.375rem] nav:h-28" aria-hidden />
       {mounted ? createPortal(chrome, document.body) : chrome}
     </>
   );

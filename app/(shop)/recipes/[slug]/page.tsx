@@ -13,7 +13,7 @@ import {
   getRecipeNutrition,
 } from "@/lib/dbactions/recipes";
 import { getRecipeReviewsSummary } from "@/lib/dbactions/products";
-import { getRecipeJsonLd } from "@/lib/seo/schema";
+import { getRecipeBreadcrumbJsonLd, getRecipeJsonLd } from "@/lib/seo/schema";
 import JsonLd from "@/components/seo/JsonLd";
 import { webAuthOptions } from "@/core/auth";
 import RecipeDetailHeader from "@/components/features/recipes/RecipeDetailHeader";
@@ -101,6 +101,7 @@ export default async function RecipeDetailPage({ params }: RecipePageProps) {
   return (
     <div className="bg-[#faf7f2]">
       <JsonLd data={getRecipeJsonLd(recipe, nutrition, reviewsSummary)} />
+      <JsonLd data={getRecipeBreadcrumbJsonLd(recipe)} />
       <RecipeDetailHeader
         recipe={recipe}
         averageRating={reviewsSummary.average}
