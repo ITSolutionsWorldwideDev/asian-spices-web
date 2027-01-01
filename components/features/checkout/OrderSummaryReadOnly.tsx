@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCurrencyStore } from "@/store/useCurrencyStore";
 import { useGlobalStore } from "@/store/useGlobalStore";
-import { SHIPPING_OPTIONS, ShippingMethod } from "@/lib/commerce/pricing";
+import { SHIPPING_OPTIONS, ShippingMethod, roundMoney } from "@/lib/commerce/pricing";
 import { resolveTaxRate } from "@/lib/commerce/tax";
 
 interface Props {
@@ -68,7 +68,10 @@ export default function OrderSummaryReadOnly({
           const isCancelled = item?.status === "cancelled";
           const itemPrice = safeNumber(item?.price);
           const itemQuantity = safeNumber(item?.quantity || 1);
-          const itemLineTotalConverted = rate * (itemPrice * itemQuantity);
+          // Round the unit first so unit x qty matches the line total.
+          const itemLineTotalConverted = roundMoney(
+            roundMoney(rate * itemPrice) * itemQuantity,
+          );
 
           // 1️⃣ Safe Discount & Cross-out Price Calculation Logic
           const originalPrice = item?.oldPrice ? safeNumber(item.oldPrice) : null;
@@ -143,11 +146,11 @@ export default function OrderSummaryReadOnly({
                 >
                   {originalPrice && originalPrice > itemPrice && (
                     <span className="line-through text-gray-400">
-                      {symbol}{(rate * originalPrice).toFixed(2)}
+                      {symbol}{roundMoney(rate * originalPrice).toFixed(2)}
                     </span>
                   )}
                   <span>
-                    {symbol}{(rate * itemPrice).toFixed(2)} x {itemQuantity} =
+                    {symbol}{roundMoney(rate * itemPrice).toFixed(2)} x {itemQuantity} =
                   </span>
                   <span className="font-medium text-gray-900">
                     {symbol}{itemLineTotalConverted.toFixed(2)}
@@ -249,7 +252,10 @@ export default function OrderSummaryReadOnly({
           // 🚀 Parse the specific item variables defensively to prevent runtime crashes
           const itemPrice = safeNumber(item?.base_price);
           const itemQuantity = safeNumber(item?.quantity || 1);
-          const itemLineTotalConverted = rate * (itemPrice * itemQuantity);
+          // Round the unit first so unit x qty matches the line total.
+          const itemLineTotalConverted = roundMoney(
+            roundMoney(rate * itemPrice) * itemQuantity,
+          );
 
           return (
             <div key={item.id} className="flex gap-4">

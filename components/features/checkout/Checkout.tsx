@@ -26,6 +26,7 @@ import {
   applyDiscount,
   MIN_ORDER_AMOUNT_EUR,
   calculateRecipeLikeDiscountAmount,
+  roundMoney,
   SHIPPING_OPTIONS,
 } from "@/lib/commerce/pricing";
 import { useRecipeDiscountStore } from "@/store/useRecipeDiscountStore";
@@ -270,11 +271,13 @@ export default function Checkout() {
   const totalDiscount =
     (finalTotals.discount || 0) + recipeDiscountAmount + cappedRuleDiscount;
   // Recipe like discount also reduces subtotal; shipping is added after.
-  const checkoutSubtotal = Math.max(
-    0,
-    finalTotals.subtotal - recipeDiscountAmount - cappedRuleDiscount,
+  const checkoutSubtotal = roundMoney(
+    Math.max(
+      0,
+      finalTotals.subtotal - recipeDiscountAmount - cappedRuleDiscount,
+    ),
   );
-  const checkoutTotal = checkoutSubtotal + finalTotals.shipping;
+  const checkoutTotal = roundMoney(checkoutSubtotal + finalTotals.shipping);
 
   useEffect(() => {
     let cancelled = false;

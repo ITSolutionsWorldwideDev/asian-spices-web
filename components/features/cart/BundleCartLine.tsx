@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import type { CartBundleGroup } from "@/lib/commerce/cart-bundle-groups";
+import { roundMoney } from "@/lib/commerce/pricing";
 
 const FALLBACK_IMAGE =
   "/assets/home/premium_collection/8a94a27bd306859ae9b600c037a4132590040eeb.jpg";
@@ -74,12 +75,12 @@ export default function BundleCartLine({
               {showStrike && (
                 <p className="text-xs text-gray-400 line-through">
                   {symbol}
-                  {(rate * togetherTotal).toFixed(2)}
+                  {roundMoney(rate * togetherTotal).toFixed(2)}
                 </p>
               )}
               <p className="font-semibold text-gray-900">
                 {symbol}
-                {(rate * group.unitPrice).toFixed(2)}{" "}
+                {roundMoney(rate * group.unitPrice).toFixed(2)}{" "}
                 <span className="text-xs font-normal text-gray-500">
                   x {group.quantity}
                 </span>
@@ -88,7 +89,7 @@ export default function BundleCartLine({
                 Total{" "}
                 <span className="text-xs font-thin text-gray-500">(Incl. Tax)</span>
                 : {symbol}
-                {(rate * lineTotal).toFixed(2)}
+                {roundMoney(roundMoney(rate * group.unitPrice) * group.quantity).toFixed(2)}
               </p>
             </div>
           </div>

@@ -12,7 +12,7 @@ import {
   ORDER_EVENTS,
 } from "@/core/order-routing";
 import { generateNextOrderNumber } from "@/core/order-routing/order-number";
-import { MIN_ORDER_AMOUNT_EUR } from "@/lib/commerce/pricing";
+import { MIN_ORDER_AMOUNT_EUR, roundTax } from "@/lib/commerce/pricing";
 import { validatePromo } from "@/app/api/checkout/promo/route";
 import { calculateDiscountRules } from "@/lib/commerce/discount-rules";
 import { saveOrderDiscounts } from "@/lib/dbactions/order-discounts";
@@ -490,8 +490,9 @@ export async function POST(req: NextRequest) {
         : globalRate;
 
       // Extract embedded tax amount from the gross price: Gross - (Gross / (1 + Rate))
-      const extractedTaxAmount =
-        itemGrossTotal - itemGrossTotal / (1 + activeRate);
+      const extractedTaxAmount = roundTax(
+        itemGrossTotal - itemGrossTotal / (1 + activeRate),
+      );
 
       await client.query(
         `

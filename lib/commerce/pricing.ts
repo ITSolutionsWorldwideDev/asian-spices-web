@@ -22,6 +22,16 @@ export const SHIPPING_OPTIONS = {
 
 export type ShippingMethod = keyof typeof SHIPPING_OPTIONS;
 
+// Keep money on 2 decimal places, same as promo and offer discounts.
+export function roundMoney(value: number) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+// Keep VAT on 5 decimal places during calculation. Screens still show 2 decimals.
+export function roundTax(value: number) {
+  return Math.round((Number(value) || 0) * 100000) / 100000;
+}
+
 export function calculateTotals(
   cart: CartItem[],
   shippingCost: number,
@@ -35,7 +45,7 @@ export function calculateTotals(
   const subtotal = cart.reduce((acc, item) => {
     const base_price = Number(item.base_price || 0);
     const quantity = Number(item.quantity || 1);
-    const itemGrossTotal = base_price * quantity;
+    const itemGrossTotal = roundMoney(base_price * quantity);
 
     // category → global → 21% (only after tax rules have loaded)
     const activeRate = resolveTaxRate(taxRules, item.category_id, {
@@ -43,8 +53,9 @@ export function calculateTotals(
     });
 
     // 3️⃣ Extract embedded tax amount from the gross price: Gross - (Gross / (1 + Rate))
-    const extractedTaxAmount =
-      itemGrossTotal - itemGrossTotal / (1 + activeRate);
+    const extractedTaxAmount = roundTax(
+      itemGrossTotal - itemGrossTotal / (1 + activeRate),
+    );
 
     totalCalculatedTax += extractedTaxAmount;
 
@@ -68,11 +79,13 @@ export function calculateTotals(
     subtotal >= FREE_SHIPPING_THRESHOLD && isStandardMethod ? 0 : shippingCost;
 
   // Gross Total remains subtotal + shipping since prices already contain tax
-  const total = subtotal + shipping;
+  const roundedSubtotal = roundMoney(subtotal);
+  const roundedTax = roundTax(totalCalculatedTax);
+  const total = roundMoney(roundedSubtotal + shipping);
 
   return {
-    subtotal,
-    tax: totalCalculatedTax,
+    subtotal: roundedSubtotal,
+    tax: roundedTax,
     shipping,
     total,
     lineItems: lineItemFinancials,
@@ -88,9 +101,11 @@ export function applyDiscount(
   totals: { subtotal: number; tax: number; shipping: number; total: number },
   discount: number,
 ) {
-  const cappedDiscount = Math.max(0, Math.min(discount || 0, totals.subtotal));
-  const subtotal = Math.max(0, totals.subtotal - cappedDiscount);
-  const total = subtotal + totals.shipping;
+  const cappedDiscount = roundMoney(
+    Math.max(0, Math.min(discount || 0, totals.subtotal)),
+  );
+  const subtotal = roundMoney(Math.max(0, totals.subtotal - cappedDiscount));
+  const total = roundMoney(subtotal + totals.shipping);
 
   return { ...totals, subtotal, discount: cappedDiscount, total };
 }
@@ -103,7 +118,7 @@ export function convertPrice(
 ) {
   if (!amount) return 0;
   if (!currency || currency === baseCurrency) return amount;
-  return amount * (rate <= 0 ? 1 : rate);
+  return roundMoney(amount * (rate <= 0 ? 1 : rate));
 }
 
 export function convertTotals(
@@ -139,11 +154,11 @@ export function calculateRecipeLikeDiscountAmount(
   const type = (discount.discount_type || "").toUpperCase();
 
   if (type === "PERCENT" || type === "PERCENTAGE") {
-    return Math.min(subtotal, subtotal * (value / 100));
+    return roundMoney(Math.min(subtotal, subtotal * (value / 100)));
   }
 
   const flatAmount = value * (currencyRate || 1);
-  return Math.min(subtotal, flatAmount);
+  return roundMoney(Math.min(subtotal, flatAmount));
 }
 
 /* 

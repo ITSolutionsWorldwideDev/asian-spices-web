@@ -15,6 +15,7 @@ import { useSession } from "next-auth/react";
 import { getProductPath } from "@/lib/catalog/product-path";
 import {
   calculateTotals,
+  roundMoney,
   SHIPPING_OPTIONS,
   ShippingMethod,
   MIN_ORDER_AMOUNT_EUR,
@@ -253,8 +254,11 @@ export default function Cart({
               }
             }
 
-            const singleItemTotal = rate * cleanPrice;
-            const lineCombinedTotal = rate * (cleanPrice * cleanQuantity);
+            // Round the unit first so unit x qty matches the line total.
+            const singleItemTotal = roundMoney(rate * cleanPrice);
+            const lineCombinedTotal = roundMoney(
+              singleItemTotal * cleanQuantity,
+            );
             const storedQuantity =
               cart.find((entry) => entry.id.toString() === item.id.toString())
                 ?.quantity || cleanQuantity;
@@ -339,7 +343,7 @@ export default function Cart({
                         {originalPrice && originalPrice > cleanPrice && (
                           <span className="line-through text-gray-400 text-xs font-normal">
                             {symbol}
-                            {(rate * originalPrice).toFixed(2)}
+                            {roundMoney(rate * originalPrice).toFixed(2)}
                           </span>
                         )}
                         <p className="font-medium text-gray-900">
@@ -497,7 +501,7 @@ export default function Cart({
             </span>
             <span>
               {symbol}
-              {(rate * Number(subtotal || 0)).toFixed(2)}
+              {roundMoney(rate * Number(subtotal || 0)).toFixed(2)}
             </span>
           </div>
 
@@ -506,7 +510,7 @@ export default function Cart({
             <span>Estimated Included Tax</span>
             <span>
               {symbol}
-              {(rate * Number(tax || 0)).toFixed(2)}
+              {roundMoney(rate * Number(tax || 0)).toFixed(2)}
             </span>
           </div>
 
@@ -515,7 +519,7 @@ export default function Cart({
               <span>Offer discount</span>
               <span>
                 -{symbol}
-                {(rate * cappedRuleDiscount).toFixed(2)}
+                {roundMoney(rate * cappedRuleDiscount).toFixed(2)}
               </span>
             </div>
           )}
@@ -533,7 +537,7 @@ export default function Cart({
             <h2>Order Total</h2>
             <span>
               {symbol}
-              {(rate * Number(cartTotalAfterRules || 0)).toFixed(2)}
+              {roundMoney(rate * Number(cartTotalAfterRules || 0)).toFixed(2)}
             </span>
           </div>
 

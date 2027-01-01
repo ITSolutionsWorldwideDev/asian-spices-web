@@ -7,7 +7,7 @@ import { getServerSession } from "next-auth";
 import { webAuthOptions } from "@/core/auth";
 import { assignNextStore } from "@/core/order-routing";
 import { generateNextOrderNumber } from "@/core/order-routing/order-number";
-import { MIN_ORDER_AMOUNT_EUR } from "@/lib/commerce/pricing";
+import { MIN_ORDER_AMOUNT_EUR, roundTax } from "@/lib/commerce/pricing";
 
 export async function POST(req: NextRequest) {
   // const store_id = randomUUID();
@@ -250,8 +250,9 @@ export async function POST(req: NextRequest) {
       const activeRate = matchingRule
         ? parseFloat(matchingRule.tax_rate) / 100
         : globalRate;
-      const extractedTaxAmount =
-        itemGrossTotal - itemGrossTotal / (1 + activeRate);
+      const extractedTaxAmount = roundTax(
+        itemGrossTotal - itemGrossTotal / (1 + activeRate),
+      );
 
       await client.query(
         `
