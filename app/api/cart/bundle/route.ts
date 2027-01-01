@@ -6,7 +6,10 @@ import { webAuthOptions } from "@/core/auth";
 const BUNDLE_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function loadBundleProductIds(client: any, bundleId: string) {
+async function loadBundleProductIds(
+  client: any,
+  bundleId: string,
+): Promise<string[] | null> {
   if (!BUNDLE_ID.test(bundleId)) return null;
 
   const res = await client.query(
@@ -35,9 +38,15 @@ async function loadBundleProductIds(client: any, bundleId: string) {
   if (rule.coupon_code) return null;
   if ((rule.customer_scope || "all") !== "all") return null;
 
-  const productIds = Array.isArray(rule.product_ids)
-    ? [...new Set(rule.product_ids.map((id: string) => String(id)))]
-    : [];
+  // Database rows are untyped, so convert each id to a string before using it.
+  const rawIds = Array.isArray(rule.product_ids) ? rule.product_ids : [];
+  const productIds: string[] = [];
+  for (const rawId of rawIds) {
+    const productId = String(rawId);
+    if (!productIds.includes(productId)) {
+      productIds.push(productId);
+    }
+  }
   return productIds.length >= 2 ? productIds : null;
 }
 
